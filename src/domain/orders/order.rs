@@ -5,30 +5,47 @@ use std::marker::PhantomData;
 use uuid::Uuid;
 
 mod sealed {
-    pub trait Sealed {}
+    pub trait Sealed {
+        const NAME: &str;
+    }
 }
 
-pub trait Status: sealed::Sealed {}
+pub trait Status: sealed::Sealed + Send + Sync {}
 
 #[derive(Debug, PartialEq)]
 pub struct Pending;
 
-impl sealed::Sealed for Pending {}
+impl sealed::Sealed for Pending {
+    const NAME: &str = "Pending";
+}
+
 impl Status for Pending {}
 
+#[derive(Debug, PartialEq)]
 pub struct Confirmed;
 
-impl sealed::Sealed for Confirmed {}
+impl sealed::Sealed for Confirmed {
+    const NAME: &str = "Confirmed";
+}
+
 impl Status for Confirmed {}
 
+#[derive(Debug, PartialEq)]
 pub struct Completed;
 
-impl sealed::Sealed for Completed {}
+impl sealed::Sealed for Completed {
+    const NAME: &str = "Completed";
+}
+
 impl Status for Completed {}
 
+#[derive(Debug, PartialEq)]
 pub struct Cancelled;
 
-impl sealed::Sealed for Cancelled {}
+impl sealed::Sealed for Cancelled {
+    const NAME: &str = "Cancelled";
+}
+
 impl Status for Cancelled {}
 
 #[derive(Debug, PartialEq)]
@@ -41,30 +58,7 @@ pub struct Order<State: Status = Pending> {
 
 impl Order<Pending> {
     pub fn new(id: OrderId, items: Vec<OrderItem>) -> Result<Self, OrderError> {
-        if items.is_empty() {
-            return Err(OrderError::ZeroItemsPicked);
-        }
-
-        let mut seen_ids = HashSet::with_capacity(items.len());
-
-        for item in &items {
-            if !seen_ids.insert(item.id()) {
-                return Err(OrderError::DuplicateItems);
-            }
-        }
-
-        let total_price = items.iter().try_fold(Money::new(0), |total, item| {
-            let price = item.total_price().ok_or(OrderError::MaxMoneyReached)?;
-
-            total.checked_add(price).ok_or(OrderError::MaxMoneyReached)
-        })?;
-
-        Ok(Self {
-            id,
-            items,
-            _state: PhantomData,
-            total_price,
-        })
+        Order::<Pending>::build(id, items)
     }
 
     pub fn confirm(self) -> Order<Confirmed> {
@@ -117,6 +111,45 @@ impl<State: Status> Order<State> {
 
     pub fn total_price(&self) -> Money {
         self.total_price
+    }
+
+    pub(crate) fn restore(
+        id: OrderId,
+        items: Vec<OrderItem>,
+        state_name: &str,
+    ) -> Result<Self, OrderError> {
+        if State::NAME != state_name {
+            return Err(OrderError::StatusMismatch);
+        }
+
+        Order::<State>::build(id, items)
+    }
+
+    fn build(id: OrderId, items: Vec<OrderItem>) -> Result<Self, OrderError> {
+        if items.is_empty() {
+            return Err(OrderError::ZeroItemsPicked);
+        }
+
+        let mut seen_ids = HashSet::with_capacity(items.len());
+
+        for item in &items {
+            if !seen_ids.insert(item.id()) {
+                return Err(OrderError::DuplicateItems);
+            }
+        }
+
+        let total_price = items.iter().try_fold(Money::new(0), |total, item| {
+            let price = item.total_price().ok_or(OrderError::MaxMoneyReached)?;
+
+            total.checked_add(price).ok_or(OrderError::MaxMoneyReached)
+        })?;
+
+        Ok(Self {
+            id,
+            items,
+            _state: PhantomData,
+            total_price,
+        })
     }
 }
 

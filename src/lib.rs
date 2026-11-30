@@ -14,3 +14,10 @@ pub use domain::ProductId;
 pub use domain::Status;
 pub use domain::Stock;
 pub use domain::StockError;
+
+mod application;
+
+pub use application::OrderRepository;
+pub use application::ProductRepository;
+pub use application::RepositoryError;
+pub use application::StockRepository;

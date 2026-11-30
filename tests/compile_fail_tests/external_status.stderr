@@ -12,16 +12,16 @@ help: the trait `ordering_system::domain::orders::order::sealed::Sealed` is not 
 help: the following other types implement trait `ordering_system::domain::orders::order::sealed::Sealed`
  --> src/domain/orders/order.rs
   |
-  | impl sealed::Sealed for Pending {}
+  | impl sealed::Sealed for Pending {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `ordering_system::Pending`
 ...
-  | impl sealed::Sealed for Confirmed {}
+  | impl sealed::Sealed for Confirmed {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Confirmed`
 ...
-  | impl sealed::Sealed for Completed {}
+  | impl sealed::Sealed for Completed {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Completed`
 ...
-  | impl sealed::Sealed for Cancelled {}
+  | impl sealed::Sealed for Cancelled {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cancelled`
 note: required by a bound in `Status`
  --> src/domain/orders/order.rs

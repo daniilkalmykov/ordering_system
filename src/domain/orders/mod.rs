@@ -13,3 +13,6 @@ pub use order_item::OrderItem;
 
 mod order_error;
 pub use order_error::OrderError;
+
+#[cfg(test)]
+mod restore_tests;

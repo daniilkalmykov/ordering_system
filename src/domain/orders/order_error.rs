@@ -4,4 +4,5 @@ pub enum OrderError {
     ZeroQuantity,
     DuplicateItems,
     MaxMoneyReached,
+    StatusMismatch,
 }
