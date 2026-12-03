@@ -1,7 +1,7 @@
 use super::StockError;
 use crate::ProductId;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Stock {
     product_id: ProductId,
     available: u32,

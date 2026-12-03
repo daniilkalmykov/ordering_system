@@ -21,3 +21,9 @@ pub use application::OrderRepository;
 pub use application::ProductRepository;
 pub use application::RepositoryError;
 pub use application::StockRepository;
+
+mod infrastructure;
+
+pub use infrastructure::InMemoryOrderRepository;
+pub use infrastructure::InMemoryProductRepository;
+pub use infrastructure::InMemoryStockRepository;

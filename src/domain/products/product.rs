@@ -2,6 +2,7 @@ use uuid::Uuid;
 
 use crate::Money;
 
+#[derive(Clone, Debug, PartialEq)]
 pub struct Product {
     id: ProductId,
     name: String,

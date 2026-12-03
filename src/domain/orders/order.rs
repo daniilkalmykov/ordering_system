@@ -12,7 +12,7 @@ mod sealed {
 
 pub trait Status: sealed::Sealed + Send + Sync {}
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Pending;
 
 impl sealed::Sealed for Pending {
@@ -21,7 +21,7 @@ impl sealed::Sealed for Pending {
 
 impl Status for Pending {}
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Confirmed;
 
 impl sealed::Sealed for Confirmed {
@@ -30,7 +30,7 @@ impl sealed::Sealed for Confirmed {
 
 impl Status for Confirmed {}
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Completed;
 
 impl sealed::Sealed for Completed {
@@ -39,7 +39,7 @@ impl sealed::Sealed for Completed {
 
 impl Status for Completed {}
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Cancelled;
 
 impl sealed::Sealed for Cancelled {
@@ -48,7 +48,7 @@ impl sealed::Sealed for Cancelled {
 
 impl Status for Cancelled {}
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Order<State: Status = Pending> {
     id: OrderId,
     items: Vec<OrderItem>,
@@ -123,6 +123,10 @@ impl<State: Status> Order<State> {
         }
 
         Order::<State>::build(id, items)
+    }
+
+    pub(crate) fn into_parts(self) -> (OrderId, Vec<OrderItem>) {
+        (self.id, self.items)
     }
 
     fn build(id: OrderId, items: Vec<OrderItem>) -> Result<Self, OrderError> {

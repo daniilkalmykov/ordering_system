@@ -14,3 +14,7 @@ note: `Order::confirm` takes ownership of the receiver `self`, which moves `orde
   |
   |     pub fn confirm(self) -> Order<Confirmed> {
   |                    ^^^^
+help: you can `clone` the value and consume it, but this might not be your desired behavior
+  |
+4 |     let _confirmed = order.clone().confirm();
+  |                           ++++++++
