@@ -17,6 +17,13 @@ pub use domain::StockError;
 
 mod application;
 
+pub use application::CreateProductCommand;
+pub use application::CreateProductError;
+pub use application::CreateProductUseCase;
+pub use application::GetProductError;
+pub use application::GetProductUseCase;
+pub use application::ListProductsError;
+pub use application::ListProductsUseCase;
 pub use application::OrderRepository;
 pub use application::ProductRepository;
 pub use application::RepositoryError;
