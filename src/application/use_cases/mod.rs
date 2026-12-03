@@ -7,3 +7,11 @@ pub use products::GetProductError;
 pub use products::GetProductUseCase;
 pub use products::ListProductsError;
 pub use products::ListProductsUseCase;
+
+mod stock;
+
+pub use stock::CreateStockCommand;
+pub use stock::CreateStockError;
+pub use stock::CreateStockUseCase;
+pub use stock::GetStockError;
+pub use stock::GetStockUseCase;
