@@ -35,6 +35,14 @@ impl Product {
     pub fn is_active(&self) -> bool {
         self.is_active
     }
+
+    pub fn activate(&mut self) {
+        self.is_active = true;
+    }
+
+    pub fn deactivate(&mut self) {
+        self.is_active = false;
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

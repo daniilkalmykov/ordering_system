@@ -72,3 +72,25 @@ fn zero_price_product() {
     assert_eq!(product.price(), &price);
     assert!(product.is_active())
 }
+
+#[test]
+fn product_can_be_deactivated() {
+    let mut product = Product::new(ProductId::new(), "Deactivated", Money::new(10));
+
+    product.deactivate();
+
+    assert!(product.is_active() == false)
+}
+
+#[test]
+fn product_can_be_reactivated() {
+    let mut product = Product::new(ProductId::new(), "Reactivated", Money::new(10));
+
+    product.deactivate();
+
+    assert!(product.is_active() == false);
+
+    product.activate();
+
+    assert!(product.is_active())
+}

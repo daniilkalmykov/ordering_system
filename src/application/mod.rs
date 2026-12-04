@@ -7,6 +7,10 @@ pub use ports::StockRepository;
 
 mod use_cases;
 
+pub use use_cases::CreateOrderCommand;
+pub use use_cases::CreateOrderError;
+pub use use_cases::CreateOrderItemCommand;
+pub use use_cases::CreateOrderUseCase;
 pub use use_cases::CreateProductCommand;
 pub use use_cases::CreateProductError;
 pub use use_cases::CreateProductUseCase;
