@@ -4,7 +4,7 @@ use async_trait::async_trait;
 
 use crate::{Product, ProductId, ProductRepository, RepositoryError};
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct InMemoryProductRepository {
     items: HashMap<ProductId, Product>,
 }

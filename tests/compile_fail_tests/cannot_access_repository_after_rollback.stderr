@@ -1,0 +1,16 @@
+error[E0382]: borrow of moved value: `transaction`
+ --> tests/compile_fail_tests/cannot_access_repository_after_rollback.rs:8:17
+  |
+5 |     let mut transaction = database.begin();
+  |         --------------- move occurs because `transaction` has type `InMemoryUnitOfWork<'_>`, which does not implement the `Copy` trait
+6 |
+7 |     transaction.rollback().await.unwrap();
+  |                 ---------- `transaction` moved due to this method call
+8 |     let _repo = transaction.stocks();
+  |                 ^^^^^^^^^^^ value borrowed here after move
+  |
+note: `rollback` takes ownership of the receiver `self`, which moves `transaction`
+ --> src/application/ports/unit_of_work.rs
+  |
+  |     async fn rollback(self) -> Result<(), TransactionError>;
+  |                       ^^^^

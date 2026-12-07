@@ -6,5 +6,5 @@ error[E0308]: mismatched types
   |                |
   |                expected due to this
   |
-  = note: expected struct `Order<ordering_system::Pending>`
-             found struct `Order<Confirmed>`
+  = note: expected struct `ordering_system::Order<ordering_system::Pending>`
+             found struct `ordering_system::Order<Confirmed>`

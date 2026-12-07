@@ -1,0 +1,16 @@
+error[E0382]: use of moved value: `transaction`
+ --> tests/compile_fail_tests/cannot_commit_twice.rs:8:5
+  |
+5 |     let transaction = database.begin();
+  |         ----------- move occurs because `transaction` has type `InMemoryUnitOfWork<'_>`, which does not implement the `Copy` trait
+6 |
+7 |     transaction.commit().await.unwrap();
+  |                 -------- `transaction` moved due to this method call
+8 |     transaction.commit().await.unwrap();
+  |     ^^^^^^^^^^^ value used here after move
+  |
+note: `commit` takes ownership of the receiver `self`, which moves `transaction`
+ --> src/application/ports/unit_of_work.rs
+  |
+  |     async fn commit(self) -> Result<(), TransactionError>;
+  |                     ^^^^

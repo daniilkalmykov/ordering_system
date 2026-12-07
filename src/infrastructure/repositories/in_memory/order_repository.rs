@@ -7,7 +7,7 @@ use crate::{
     infrastructure::order_record::OrderRecord,
 };
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct InMemoryOrderRepository {
     items: HashMap<OrderId, OrderRecord>,
 }

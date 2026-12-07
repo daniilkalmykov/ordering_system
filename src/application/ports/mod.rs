@@ -9,3 +9,12 @@ pub use stock_repository::StockRepository;
 
 mod order_repository;
 pub use order_repository::OrderRepository;
+
+mod unit_of_work;
+pub use unit_of_work::UnitOfWork;
+
+mod transaction_error;
+pub use transaction_error::TransactionError;
+
+mod database;
+pub use database::Database;

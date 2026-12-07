@@ -27,6 +27,7 @@ pub use application::CreateProductUseCase;
 pub use application::CreateStockCommand;
 pub use application::CreateStockError;
 pub use application::CreateStockUseCase;
+pub use application::Database;
 pub use application::GetProductError;
 pub use application::GetProductUseCase;
 pub use application::GetStockError;
@@ -37,9 +38,13 @@ pub use application::OrderRepository;
 pub use application::ProductRepository;
 pub use application::RepositoryError;
 pub use application::StockRepository;
+pub use application::TransactionError;
+pub use application::UnitOfWork;
 
 mod infrastructure;
 
+pub use infrastructure::InMemoryDatabase;
 pub use infrastructure::InMemoryOrderRepository;
 pub use infrastructure::InMemoryProductRepository;
 pub use infrastructure::InMemoryStockRepository;
+pub use infrastructure::InMemoryUnitOfWork;
