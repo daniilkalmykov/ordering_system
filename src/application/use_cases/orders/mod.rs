@@ -10,3 +10,9 @@ mod confirm_order_use_case;
 pub use confirm_order_use_case::ConfirmOrderCommand;
 pub use confirm_order_use_case::ConfirmOrderError;
 pub use confirm_order_use_case::ConfirmOrderUseCase;
+
+mod cancel_order_use_case;
+
+pub use cancel_order_use_case::CancelOrderCommand;
+pub use cancel_order_use_case::CancelOrderError;
+pub use cancel_order_use_case::CancelOrderUseCase;
