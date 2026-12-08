@@ -17,6 +17,9 @@ pub use domain::StockError;
 
 mod application;
 
+pub use application::ConfirmOrderCommand;
+pub use application::ConfirmOrderError;
+pub use application::ConfirmOrderUseCase;
 pub use application::CreateOrderCommand;
 pub use application::CreateOrderError;
 pub use application::CreateOrderItemCommand;

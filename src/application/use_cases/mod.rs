@@ -18,6 +18,9 @@ pub use stock::GetStockUseCase;
 
 mod orders;
 
+pub use orders::ConfirmOrderCommand;
+pub use orders::ConfirmOrderError;
+pub use orders::ConfirmOrderUseCase;
 pub use orders::CreateOrderCommand;
 pub use orders::CreateOrderError;
 pub use orders::CreateOrderItemCommand;

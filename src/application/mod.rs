@@ -10,6 +10,9 @@ pub use ports::UnitOfWork;
 
 mod use_cases;
 
+pub use use_cases::ConfirmOrderCommand;
+pub use use_cases::ConfirmOrderError;
+pub use use_cases::ConfirmOrderUseCase;
 pub use use_cases::CreateOrderCommand;
 pub use use_cases::CreateOrderError;
 pub use use_cases::CreateOrderItemCommand;

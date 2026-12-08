@@ -3,6 +3,19 @@ use async_trait::async_trait;
 use super::TransactionError;
 use crate::{OrderRepository, ProductRepository, StockRepository};
 
+/// Represents an isolated database transaction.
+///
+/// Changes made through repositories must not become
+/// permanent unless the transaction is committed.
+///
+/// Dropping an uncommitted transaction must discard
+/// its changes.
+///
+/// An implementation must preserve atomicity across
+/// all repositories participating in the transaction.
+///
+/// A commit failure may leave the transaction outcome
+/// unknown, depending on the returned TransactionError.
 #[async_trait]
 pub trait UnitOfWork: Send {
     type Products: ProductRepository;
