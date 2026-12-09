@@ -11,7 +11,7 @@ async fn seed_pending_order(
     stocks: &[Stock],
 ) -> Order<Pending> {
     let order = Order::new(OrderId::new(), items.to_vec()).unwrap();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     for item in items {
         transaction
@@ -32,7 +32,7 @@ async fn seed_pending_order(
 }
 
 async fn persist_order_state<S: Status>(database: &mut InMemoryDatabase, order: Order<S>) {
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
     transaction.orders().update(order).await.unwrap();
     transaction.commit().await.unwrap();
 }
@@ -54,7 +54,7 @@ async fn assert_order<S: Status>(
     items: &[OrderItem],
     total_price: Money,
 ) {
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
     let order = transaction
         .orders()
         .find_by_id::<S>(order_id)
@@ -75,7 +75,7 @@ async fn assert_stock(
     available: u32,
     reserved: u32,
 ) {
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
     let stock = transaction
         .stocks()
         .find_by_product_id(product_id)
@@ -106,7 +106,8 @@ async fn complete_confirmed_order() {
 
     assert_order::<Completed>(&mut database, order_id, &items, Money::new(500)).await;
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
+
     assert!(
         transaction
             .orders()
@@ -124,7 +125,6 @@ async fn complete_order_consumes_reserved_stock() {
     let product_id = ProductId::new();
     let items = vec![OrderItem::new(product_id, 5, Money::new(100)).unwrap()];
 
-    // Extra reserved units represent stock reserved by other orders.
     let stocks = [Stock::restore(product_id, 10, 8).unwrap()];
     let order_id = seed_confirmed_order(&mut database, &items, &stocks).await;
 
@@ -177,7 +177,7 @@ async fn complete_nonexistent_order_fails() {
         Err(CompleteOrderError::OrderNotConfirmedOrNotFound(order_id))
     );
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
     assert!(
         transaction
             .orders()
@@ -280,7 +280,7 @@ async fn complete_order_without_stock_fails() {
 
     assert_order::<Confirmed>(&mut database, order_id, &items, Money::new(500)).await;
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
     assert!(
         transaction
             .stocks()
@@ -349,7 +349,7 @@ async fn failed_completion_rolls_back_all_changes() {
     assert_stock(&mut database, product_id_1, 10, 7).await;
     assert_stock(&mut database, product_id_2, 10, 2).await;
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
     assert!(
         transaction
             .orders()

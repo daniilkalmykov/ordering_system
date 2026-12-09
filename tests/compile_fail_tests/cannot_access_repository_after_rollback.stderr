@@ -1,7 +1,7 @@
 error[E0382]: borrow of moved value: `transaction`
  --> tests/compile_fail_tests/cannot_access_repository_after_rollback.rs:8:17
   |
-5 |     let mut transaction = database.begin();
+5 |     let mut transaction = database.begin().await.unwrap();
   |         --------------- move occurs because `transaction` has type `InMemoryUnitOfWork<'_>`, which does not implement the `Copy` trait
 6 |
 7 |     transaction.rollback().await.unwrap();

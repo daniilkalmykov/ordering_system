@@ -18,7 +18,7 @@ impl<'a, D: Database> CompleteOrderUseCase<'a, D> {
     ) -> Result<(), CompleteOrderError> {
         let order_id = command.order_id;
 
-        let mut transaction = self.database.begin();
+        let mut transaction = self.database.begin().await?;
 
         let order = transaction
             .orders()

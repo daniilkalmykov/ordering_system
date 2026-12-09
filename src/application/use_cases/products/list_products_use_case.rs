@@ -1,10 +1,10 @@
-use crate::{Product, ProductRepository, RepositoryError};
+use crate::{Product, ProductReader, RepositoryError};
 
-pub struct ListProductsUseCase<'a, R: ProductRepository> {
+pub struct ListProductsUseCase<'a, R: ProductReader> {
     repository: &'a R,
 }
 
-impl<'a, R: ProductRepository> ListProductsUseCase<'a, R> {
+impl<'a, R: ProductReader> ListProductsUseCase<'a, R> {
     pub fn new(repository: &'a R) -> Self {
         Self { repository }
     }

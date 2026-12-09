@@ -1,7 +1,7 @@
 error[E0382]: use of moved value: `transaction`
  --> tests/compile_fail_tests/cannot_rollback_after_commit.rs:8:5
   |
-5 |     let transaction = database.begin();
+5 |     let transaction = database.begin().await.unwrap();
   |         ----------- move occurs because `transaction` has type `InMemoryUnitOfWork<'_>`, which does not implement the `Copy` trait
 6 |
 7 |     transaction.commit().await.unwrap();

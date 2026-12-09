@@ -1,19 +1,15 @@
 use crate::{
-    Order, OrderError, OrderId, OrderItem, OrderRepository, ProductId, ProductRepository,
-    RepositoryError,
+    Database, Order, OrderError, OrderId, OrderItem, OrderRepository, ProductId, ProductReader,
+    RepositoryError, TransactionError, UnitOfWork,
 };
 
-pub struct CreateOrderUseCase<'a, O: OrderRepository, P: ProductRepository> {
-    order_repository: &'a mut O,
-    product_repository: &'a P,
+pub struct CreateOrderUseCase<'a, D: Database> {
+    database: &'a mut D,
 }
 
-impl<'a, O: OrderRepository, P: ProductRepository> CreateOrderUseCase<'a, O, P> {
-    pub fn new(order_repository: &'a mut O, product_repository: &'a P) -> Self {
-        Self {
-            order_repository,
-            product_repository,
-        }
+impl<'a, D: Database> CreateOrderUseCase<'a, D> {
+    pub fn new(database: &'a mut D) -> Self {
+        Self { database }
     }
 
     pub async fn execute(
@@ -22,8 +18,10 @@ impl<'a, O: OrderRepository, P: ProductRepository> CreateOrderUseCase<'a, O, P> 
     ) -> Result<OrderId, CreateOrderError> {
         let mut items = Vec::with_capacity(command.items.len());
 
+        let mut transaction = self.database.begin().await?;
+
         for item in command.items {
-            if let Some(product) = self.product_repository.find_by_id(item.product_id).await? {
+            if let Some(product) = transaction.products().find_by_id(item.product_id).await? {
                 if !product.is_active() {
                     return Err(CreateOrderError::ProductInactive(*product.id()));
                 }
@@ -41,7 +39,9 @@ impl<'a, O: OrderRepository, P: ProductRepository> CreateOrderUseCase<'a, O, P> 
         let id = OrderId::new();
         let order = Order::new(id, items)?;
 
-        self.order_repository.insert(order).await?;
+        transaction.orders().insert(order).await?;
+
+        transaction.commit().await?;
 
         Ok(id)
     }
@@ -62,6 +62,7 @@ pub enum CreateOrderError {
     Order(OrderError),
     ProductNotFound(ProductId),
     ProductInactive(ProductId),
+    Transaction(TransactionError),
 }
 
 impl From<RepositoryError> for CreateOrderError {
@@ -73,5 +74,11 @@ impl From<RepositoryError> for CreateOrderError {
 impl From<OrderError> for CreateOrderError {
     fn from(value: OrderError) -> Self {
         Self::Order(value)
+    }
+}
+
+impl From<TransactionError> for CreateOrderError {
+    fn from(value: TransactionError) -> Self {
+        Self::Transaction(value)
     }
 }

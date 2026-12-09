@@ -8,7 +8,7 @@ use ordering_system::{
 #[tokio::test]
 async fn confirm_order_successfully() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -42,7 +42,7 @@ async fn confirm_order_successfully() {
         .await
         .unwrap();
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let order: Order<Confirmed> = transaction
         .orders()
@@ -61,7 +61,7 @@ async fn confirm_order_successfully() {
 #[tokio::test]
 async fn confirm_order_reserves_stock() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -95,7 +95,7 @@ async fn confirm_order_reserves_stock() {
         .await
         .unwrap();
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let stock = transaction
         .stocks()
@@ -114,7 +114,7 @@ async fn confirm_order_reserves_stock() {
 #[tokio::test]
 async fn confirm_order_with_multiple_items() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id_1 = ProductId::new();
     let product_id_2 = ProductId::new();
@@ -164,7 +164,7 @@ async fn confirm_order_with_multiple_items() {
         .await
         .unwrap();
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let order: Order<Confirmed> = transaction
         .orders()
@@ -221,7 +221,7 @@ async fn confirm_nonexistent_order_fails() {
 #[tokio::test]
 async fn confirm_order_without_stock_fails() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -255,7 +255,7 @@ async fn confirm_order_without_stock_fails() {
 #[tokio::test]
 async fn confirm_order_with_insufficient_stock_fails() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -298,7 +298,7 @@ async fn confirm_order_with_insufficient_stock_fails() {
 #[tokio::test]
 async fn failed_confirmation_rolls_back_all_changes() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id_1 = ProductId::new();
     let product_id_2 = ProductId::new();
@@ -353,7 +353,7 @@ async fn failed_confirmation_rolls_back_all_changes() {
             .await
     );
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let order: Order<Pending> = transaction
         .orders()
@@ -392,7 +392,7 @@ async fn failed_confirmation_rolls_back_all_changes() {
 #[tokio::test]
 async fn cannot_confirm_order_twice() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -426,7 +426,7 @@ async fn cannot_confirm_order_twice() {
         .await
         .unwrap();
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let order: Order<Confirmed> = transaction
         .orders()
@@ -450,7 +450,7 @@ async fn cannot_confirm_order_twice() {
             .await
     );
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let stock = transaction
         .stocks()

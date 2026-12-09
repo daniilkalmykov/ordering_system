@@ -1,9 +1,14 @@
+use async_trait::async_trait;
+
+use crate::TransactionError;
+
 use super::UnitOfWork;
 
-pub trait Database {
+#[async_trait]
+pub trait Database: Send {
     type Transaction<'a>: UnitOfWork
     where
         Self: 'a;
 
-    fn begin(&mut self) -> Self::Transaction<'_>;
+    async fn begin(&mut self) -> Result<Self::Transaction<'_>, TransactionError>;
 }

@@ -15,7 +15,7 @@ impl<'a, D: Database> ConfirmOrderUseCase<'a, D> {
     pub async fn execute(&mut self, command: ConfirmOrderCommand) -> Result<(), ConfirmOrderError> {
         let order_id = command.order_id;
 
-        let mut transaction = self.database.begin();
+        let mut transaction = self.database.begin().await?;
 
         let order = transaction
             .orders()

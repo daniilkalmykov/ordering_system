@@ -8,7 +8,7 @@ use ordering_system::{
 #[tokio::test]
 async fn cancel_pending_order() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -42,7 +42,7 @@ async fn cancel_pending_order() {
         .await
         .unwrap();
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let order: Order<Cancelled> = transaction
         .orders()
@@ -61,7 +61,7 @@ async fn cancel_pending_order() {
 #[tokio::test]
 async fn cancel_pending_order_does_not_change_stock() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -95,7 +95,7 @@ async fn cancel_pending_order_does_not_change_stock() {
         .await
         .unwrap();
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let order: Order<Cancelled> = transaction
         .orders()
@@ -125,7 +125,7 @@ async fn cancel_pending_order_does_not_change_stock() {
 #[tokio::test]
 async fn cancel_pending_order_without_stock() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -153,7 +153,7 @@ async fn cancel_pending_order_without_stock() {
         .await
         .unwrap();
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let order: Order<Cancelled> = transaction
         .orders()
@@ -172,7 +172,7 @@ async fn cancel_pending_order_without_stock() {
 #[tokio::test]
 async fn cancel_confirmed_order() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -213,7 +213,7 @@ async fn cancel_confirmed_order() {
         .await
         .unwrap();
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let order: Order<Cancelled> = transaction
         .orders()
@@ -232,7 +232,7 @@ async fn cancel_confirmed_order() {
 #[tokio::test]
 async fn cancel_confirmed_order_releases_stock() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -273,7 +273,7 @@ async fn cancel_confirmed_order_releases_stock() {
         .await
         .unwrap();
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let order: Order<Cancelled> = transaction
         .orders()
@@ -303,7 +303,7 @@ async fn cancel_confirmed_order_releases_stock() {
 #[tokio::test]
 async fn cancel_confirmed_order_with_multiple_items() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id_1 = ProductId::new();
     let product_id_2 = ProductId::new();
@@ -360,7 +360,7 @@ async fn cancel_confirmed_order_with_multiple_items() {
         .await
         .unwrap();
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let order: Order<Cancelled> = transaction
         .orders()
@@ -401,7 +401,7 @@ async fn cancel_confirmed_order_with_multiple_items() {
 #[tokio::test]
 async fn cancel_nonexistent_order_fails() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -433,7 +433,7 @@ async fn cancel_nonexistent_order_fails() {
 #[tokio::test]
 async fn cannot_cancel_completed_order() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -468,7 +468,7 @@ async fn cannot_cancel_completed_order() {
         Err(CancelOrderError::OrderNotCancellableOrNotFound(order_id))
     );
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     assert_eq!(
         transaction
@@ -501,7 +501,7 @@ async fn cannot_cancel_completed_order() {
 #[tokio::test]
 async fn cannot_cancel_order_twice() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -547,7 +547,7 @@ async fn cannot_cancel_order_twice() {
         .await
         .unwrap();
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
     let stock = Stock::restore(product_id, 15, 5).unwrap();
 
     assert_eq!(
@@ -577,7 +577,7 @@ async fn cannot_cancel_order_twice() {
         Err(CancelOrderError::OrderNotCancellableOrNotFound(order_id))
     );
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     assert_eq!(
         transaction
@@ -610,7 +610,7 @@ async fn cannot_cancel_order_twice() {
 #[tokio::test]
 async fn cancel_confirmed_order_without_stock_fails() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -643,7 +643,7 @@ async fn cancel_confirmed_order_without_stock_fails() {
         Err(CancelOrderError::StockNotFound(product_id))
     );
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     assert_eq!(
         transaction
@@ -676,7 +676,7 @@ async fn cancel_confirmed_order_without_stock_fails() {
 #[tokio::test]
 async fn cancel_order_with_insufficient_reserved_fails() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id = ProductId::new();
     let order_id = OrderId::new();
@@ -714,7 +714,7 @@ async fn cancel_order_with_insufficient_reserved_fails() {
         ))
     );
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     assert_eq!(
         transaction
@@ -747,7 +747,7 @@ async fn cancel_order_with_insufficient_reserved_fails() {
 #[tokio::test]
 async fn failed_cancellation_rolls_back_all_changes() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let product_id_1 = ProductId::new();
     let product_id_2 = ProductId::new();
@@ -798,7 +798,7 @@ async fn failed_cancellation_rolls_back_all_changes() {
         ))
     );
 
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     assert_eq!(
         transaction

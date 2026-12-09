@@ -1,15 +1,13 @@
 use ordering_system::{
     CreateProductCommand, CreateProductUseCase, CreateStockCommand, CreateStockError,
-    CreateStockUseCase, GetStockUseCase, InMemoryProductRepository, InMemoryStockRepository, Money,
-    ProductId, RepositoryError,
+    CreateStockUseCase, GetStockUseCase, InMemoryDatabase, InMemoryStockRepository, Money,
+    ProductId, ReadDatabase, RepositoryError,
 };
 
 #[tokio::test]
 async fn create_stock_for_existing_product() {
-    let mut product_repository = InMemoryProductRepository::new();
-    let mut stock_repository = InMemoryStockRepository::new();
-
-    let mut create_product_use_case = CreateProductUseCase::new(&mut product_repository);
+    let mut database = InMemoryDatabase::new();
+    let mut create_product_use_case = CreateProductUseCase::new(&mut database);
 
     let product_id = create_product_use_case
         .execute(CreateProductCommand {
@@ -19,8 +17,7 @@ async fn create_stock_for_existing_product() {
         .await
         .unwrap();
 
-    let mut create_stock_use_case =
-        CreateStockUseCase::new(&mut stock_repository, &product_repository);
+    let mut create_stock_use_case = CreateStockUseCase::new(&mut database);
 
     create_stock_use_case
         .execute(CreateStockCommand {
@@ -30,7 +27,7 @@ async fn create_stock_for_existing_product() {
         .await
         .unwrap();
 
-    let get_stock_use_case = GetStockUseCase::new(&stock_repository);
+    let get_stock_use_case = GetStockUseCase::new(database.stock_reader());
 
     let stock = get_stock_use_case
         .execute(product_id)
@@ -45,13 +42,11 @@ async fn create_stock_for_existing_product() {
 
 #[tokio::test]
 async fn create_stock_for_nonexistent_product() {
-    let product_repository = InMemoryProductRepository::new();
-    let mut stock_repository = InMemoryStockRepository::new();
+    let mut database = InMemoryDatabase::new();
 
     let product_id = ProductId::new();
 
-    let mut create_stock_use_case =
-        CreateStockUseCase::new(&mut stock_repository, &product_repository);
+    let mut create_stock_use_case = CreateStockUseCase::new(&mut database);
 
     assert_eq!(
         create_stock_use_case
@@ -63,17 +58,16 @@ async fn create_stock_for_nonexistent_product() {
         Err(CreateStockError::ProductNotFound(product_id))
     );
 
-    let get_stock_use_case = GetStockUseCase::new(&stock_repository);
+    let get_stock_use_case = GetStockUseCase::new(database.stock_reader());
 
     assert_eq!(None, get_stock_use_case.execute(product_id).await.unwrap())
 }
 
 #[tokio::test]
 async fn create_stock_with_zero_quantity() {
-    let mut product_repository = InMemoryProductRepository::new();
-    let mut stock_repository = InMemoryStockRepository::new();
+    let mut database = InMemoryDatabase::new();
 
-    let mut create_product_use_case = CreateProductUseCase::new(&mut product_repository);
+    let mut create_product_use_case = CreateProductUseCase::new(&mut database);
 
     let product_id = create_product_use_case
         .execute(CreateProductCommand {
@@ -83,8 +77,7 @@ async fn create_stock_with_zero_quantity() {
         .await
         .unwrap();
 
-    let mut create_stock_use_case =
-        CreateStockUseCase::new(&mut stock_repository, &product_repository);
+    let mut create_stock_use_case = CreateStockUseCase::new(&mut database);
 
     create_stock_use_case
         .execute(CreateStockCommand {
@@ -94,7 +87,7 @@ async fn create_stock_with_zero_quantity() {
         .await
         .unwrap();
 
-    let get_stock_use_case = GetStockUseCase::new(&stock_repository);
+    let get_stock_use_case = GetStockUseCase::new(database.stock_reader());
 
     let stock = get_stock_use_case
         .execute(product_id)
@@ -109,10 +102,9 @@ async fn create_stock_with_zero_quantity() {
 
 #[tokio::test]
 async fn duplicate_stock_creation_rejected() {
-    let mut product_repository = InMemoryProductRepository::new();
-    let mut stock_repository = InMemoryStockRepository::new();
+    let mut database = InMemoryDatabase::new();
 
-    let mut create_product_use_case = CreateProductUseCase::new(&mut product_repository);
+    let mut create_product_use_case = CreateProductUseCase::new(&mut database);
 
     let product_id = create_product_use_case
         .execute(CreateProductCommand {
@@ -122,8 +114,7 @@ async fn duplicate_stock_creation_rejected() {
         .await
         .unwrap();
 
-    let mut create_stock_use_case =
-        CreateStockUseCase::new(&mut stock_repository, &product_repository);
+    let mut create_stock_use_case = CreateStockUseCase::new(&mut database);
 
     create_stock_use_case
         .execute(CreateStockCommand {
@@ -143,7 +134,7 @@ async fn duplicate_stock_creation_rejected() {
             .await
     );
 
-    let get_stock_use_case = GetStockUseCase::new(&stock_repository);
+    let get_stock_use_case = GetStockUseCase::new(database.stock_reader());
 
     let stock = get_stock_use_case
         .execute(product_id)

@@ -2,7 +2,7 @@ use ordering_system::{Database, InMemoryDatabase, ProductId, Stock, StockReposit
 
 async fn repo_after_commit() {
     let mut database = InMemoryDatabase::new();
-    let mut transaction = database.begin();
+    let mut transaction = database.begin().await.unwrap();
 
     let repo = transaction.stocks();
 

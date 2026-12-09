@@ -1,12 +1,15 @@
-use crate::{Money, Product, ProductId, ProductRepository, RepositoryError};
+use crate::{
+    Database, Money, Product, ProductId, ProductRepository, RepositoryError, TransactionError,
+    UnitOfWork,
+};
 
-pub struct CreateProductUseCase<'a, R: ProductRepository> {
-    repository: &'a mut R,
+pub struct CreateProductUseCase<'a, D: Database> {
+    database: &'a mut D,
 }
 
-impl<'a, R: ProductRepository> CreateProductUseCase<'a, R> {
-    pub fn new(repository: &'a mut R) -> Self {
-        Self { repository }
+impl<'a, D: Database> CreateProductUseCase<'a, D> {
+    pub fn new(database: &'a mut D) -> Self {
+        Self { database }
     }
 
     pub async fn execute(
@@ -16,7 +19,11 @@ impl<'a, R: ProductRepository> CreateProductUseCase<'a, R> {
         let id = ProductId::new();
         let product = Product::new(id, &command.name, command.price);
 
-        self.repository.insert(product).await?;
+        let mut transaction = self.database.begin().await?;
+
+        transaction.products().insert(product).await?;
+
+        transaction.commit().await?;
         Ok(id)
     }
 }
@@ -29,10 +36,17 @@ pub struct CreateProductCommand {
 #[derive(Debug, PartialEq, Eq)]
 pub enum CreateProductError {
     Repository(RepositoryError),
+    Transaction(TransactionError),
 }
 
 impl From<RepositoryError> for CreateProductError {
     fn from(value: RepositoryError) -> Self {
         Self::Repository(value)
+    }
+}
+
+impl From<TransactionError> for CreateProductError {
+    fn from(value: TransactionError) -> Self {
+        Self::Transaction(value)
     }
 }

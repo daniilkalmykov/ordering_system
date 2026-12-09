@@ -1,28 +1,32 @@
-use crate::{ProductId, ProductRepository, RepositoryError, Stock, StockRepository};
+use crate::{
+    Database, ProductId, ProductReader, RepositoryError, Stock, StockRepository, TransactionError,
+    UnitOfWork,
+};
 
-pub struct CreateStockUseCase<'a, P: ProductRepository, S: StockRepository> {
-    stock_repository: &'a mut S,
-    product_repository: &'a P,
+pub struct CreateStockUseCase<'a, D: Database> {
+    database: &'a mut D,
 }
 
-impl<'a, P: ProductRepository, S: StockRepository> CreateStockUseCase<'a, P, S> {
-    pub fn new(stock_repository: &'a mut S, product_repository: &'a P) -> Self {
-        Self {
-            product_repository,
-            stock_repository,
-        }
+impl<'a, D: Database> CreateStockUseCase<'a, D> {
+    pub fn new(database: &'a mut D) -> Self {
+        Self { database }
     }
 
     pub async fn execute(&mut self, command: CreateStockCommand) -> Result<(), CreateStockError> {
         let id = command.product_id;
 
-        if self.product_repository.find_by_id(id).await?.is_none() {
+        let mut transaction = self.database.begin().await?;
+
+        if transaction.products().find_by_id(id).await?.is_none() {
             return Err(CreateStockError::ProductNotFound(id));
         }
 
-        self.stock_repository
+        transaction
+            .stocks()
             .insert(Stock::new(id, command.initial_quantity))
             .await?;
+
+        transaction.commit().await?;
 
         Ok(())
     }
@@ -37,10 +41,17 @@ pub struct CreateStockCommand {
 pub enum CreateStockError {
     Repository(RepositoryError),
     ProductNotFound(ProductId),
+    Transaction(TransactionError),
 }
 
 impl From<RepositoryError> for CreateStockError {
     fn from(value: RepositoryError) -> Self {
         Self::Repository(value)
+    }
+}
+
+impl From<TransactionError> for CreateStockError {
+    fn from(value: TransactionError) -> Self {
+        Self::Transaction(value)
     }
 }

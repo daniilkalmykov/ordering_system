@@ -1,6 +1,8 @@
+use async_trait::async_trait;
+
 use crate::{
     Database, InMemoryOrderRepository, InMemoryProductRepository, InMemoryStockRepository,
-    ReadDatabase,
+    ReadDatabase, TransactionError,
 };
 
 use super::InMemoryUnitOfWork;
@@ -20,9 +22,7 @@ impl InMemoryDatabase {
 
 impl ReadDatabase for InMemoryDatabase {
     type Products = InMemoryProductRepository;
-
     type Stocks = InMemoryStockRepository;
-
     type Orders = InMemoryOrderRepository;
 
     fn product_reader(&self) -> &Self::Products {
@@ -38,17 +38,20 @@ impl ReadDatabase for InMemoryDatabase {
     }
 }
 
+#[async_trait]
 impl Database for InMemoryDatabase {
     type Transaction<'a>
         = InMemoryUnitOfWork<'a>
     where
         Self: 'a;
 
-    fn begin(&mut self) -> Self::Transaction<'_> {
+    async fn begin(&mut self) -> Result<Self::Transaction<'_>, TransactionError> {
         let products = self.products.clone();
         let stocks = self.stocks.clone();
         let orders = self.orders.clone();
 
-        InMemoryUnitOfWork::<'_>::new(self, products, stocks, orders)
+        Ok(InMemoryUnitOfWork::<'_>::new(
+            self, products, stocks, orders,
+        ))
     }
 }

@@ -15,7 +15,7 @@ impl<'a, D: Database> CancelOrderUseCase<'a, D> {
     pub async fn execute(&mut self, command: CancelOrderCommand) -> Result<(), CancelOrderError> {
         let order_id = command.order_id;
 
-        let mut transaction = self.database.begin();
+        let mut transaction = self.database.begin().await?;
 
         let (cancelled_order, requires_stock_release) =
             if let Some(order) = transaction.orders().find_by_id::<Pending>(order_id).await? {
