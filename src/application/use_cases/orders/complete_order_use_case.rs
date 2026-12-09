@@ -1,0 +1,76 @@
+use crate::{
+    Confirmed, Database, OrderId, OrderRepository, ProductId, RepositoryError, StockError,
+    StockRepository, TransactionError, UnitOfWork,
+};
+
+pub struct CompleteOrderUseCase<'a, D: Database> {
+    database: &'a mut D,
+}
+
+impl<'a, D: Database> CompleteOrderUseCase<'a, D> {
+    pub fn new(database: &'a mut D) -> Self {
+        Self { database }
+    }
+
+    pub async fn execute(
+        &mut self,
+        command: CompleteOrderCommand,
+    ) -> Result<(), CompleteOrderError> {
+        let order_id = command.order_id;
+
+        let mut transaction = self.database.begin();
+
+        let order = transaction
+            .orders()
+            .find_by_id::<Confirmed>(order_id)
+            .await?
+            .ok_or(CompleteOrderError::OrderNotConfirmedOrNotFound(order_id))?;
+
+        for item in order.items() {
+            let product_id = *item.id();
+
+            let mut stock = transaction
+                .stocks()
+                .find_by_product_id(product_id)
+                .await?
+                .ok_or(CompleteOrderError::StockNotFound(product_id))?;
+
+            stock
+                .consume_reserved(item.quantity())
+                .map_err(|e| CompleteOrderError::Stock(product_id, e))?;
+
+            transaction.stocks().update(stock).await?;
+        }
+
+        transaction.orders().update(order.complete()).await?;
+
+        transaction.commit().await?;
+
+        Ok(())
+    }
+}
+
+pub struct CompleteOrderCommand {
+    pub order_id: OrderId,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum CompleteOrderError {
+    OrderNotConfirmedOrNotFound(OrderId),
+    StockNotFound(ProductId),
+    Stock(ProductId, StockError),
+    Repository(RepositoryError),
+    Transaction(TransactionError),
+}
+
+impl From<RepositoryError> for CompleteOrderError {
+    fn from(value: RepositoryError) -> Self {
+        Self::Repository(value)
+    }
+}
+
+impl From<TransactionError> for CompleteOrderError {
+    fn from(value: TransactionError) -> Self {
+        Self::Transaction(value)
+    }
+}

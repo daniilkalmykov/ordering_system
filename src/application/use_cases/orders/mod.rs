@@ -16,3 +16,9 @@ mod cancel_order_use_case;
 pub use cancel_order_use_case::CancelOrderCommand;
 pub use cancel_order_use_case::CancelOrderError;
 pub use cancel_order_use_case::CancelOrderUseCase;
+
+mod complete_order_use_case;
+
+pub use complete_order_use_case::CompleteOrderCommand;
+pub use complete_order_use_case::CompleteOrderError;
+pub use complete_order_use_case::CompleteOrderUseCase;
