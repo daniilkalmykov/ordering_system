@@ -1,5 +1,6 @@
 use crate::{
     Database, InMemoryOrderRepository, InMemoryProductRepository, InMemoryStockRepository,
+    ReadDatabase,
 };
 
 use super::InMemoryUnitOfWork;
@@ -14,6 +15,26 @@ pub struct InMemoryDatabase {
 impl InMemoryDatabase {
     pub fn new() -> Self {
         Self::default()
+    }
+}
+
+impl ReadDatabase for InMemoryDatabase {
+    type Products = InMemoryProductRepository;
+
+    type Stocks = InMemoryStockRepository;
+
+    type Orders = InMemoryOrderRepository;
+
+    fn product_reader(&self) -> &Self::Products {
+        &self.products
+    }
+
+    fn stock_reader(&self) -> &Self::Stocks {
+        &self.stocks
+    }
+
+    fn order_reader(&self) -> &Self::Orders {
+        &self.orders
     }
 }
 

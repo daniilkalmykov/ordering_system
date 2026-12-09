@@ -28,3 +28,7 @@ pub use transaction_error::TransactionError;
 mod database;
 
 pub use database::Database;
+
+mod read_database;
+
+pub use read_database::ReadDatabase;

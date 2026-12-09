@@ -47,6 +47,7 @@ pub use application::OrderReader;
 pub use application::OrderRepository;
 pub use application::ProductReader;
 pub use application::ProductRepository;
+pub use application::ReadDatabase;
 pub use application::RepositoryError;
 pub use application::StockReader;
 pub use application::StockRepository;

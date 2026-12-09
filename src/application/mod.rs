@@ -5,6 +5,7 @@ pub use ports::OrderReader;
 pub use ports::OrderRepository;
 pub use ports::ProductReader;
 pub use ports::ProductRepository;
+pub use ports::ReadDatabase;
 pub use ports::RepositoryError;
 pub use ports::StockReader;
 pub use ports::StockRepository;
