@@ -1,5 +1,5 @@
 use ordering_system::{
-    InMemoryStockRepository, ProductId, RepositoryError, Stock, StockRepository,
+    InMemoryStockRepository, ProductId, RepositoryError, Stock, StockReader, StockRepository,
 };
 
 #[tokio::test]

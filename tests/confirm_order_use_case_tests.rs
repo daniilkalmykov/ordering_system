@@ -1,7 +1,8 @@
 use ordering_system::{
     ConfirmOrderCommand, ConfirmOrderError, ConfirmOrderUseCase, Confirmed, Database,
-    InMemoryDatabase, Money, Order, OrderId, OrderItem, OrderRepository, Pending, Product,
-    ProductId, ProductRepository, Stock, StockError, StockRepository, UnitOfWork,
+    InMemoryDatabase, Money, Order, OrderId, OrderItem, OrderReader, OrderRepository, Pending,
+    Product, ProductId, ProductRepository, Stock, StockError, StockReader, StockRepository,
+    UnitOfWork,
 };
 
 #[tokio::test]

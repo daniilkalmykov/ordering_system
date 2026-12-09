@@ -1,5 +1,6 @@
 use ordering_system::{
-    InMemoryProductRepository, Money, Product, ProductId, ProductRepository, RepositoryError,
+    InMemoryProductRepository, Money, Product, ProductId, ProductReader, ProductRepository,
+    RepositoryError,
 };
 
 #[tokio::test]

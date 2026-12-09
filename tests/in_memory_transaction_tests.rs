@@ -1,7 +1,7 @@
 use ordering_system::{
-    Confirmed, Database, InMemoryDatabase, Money, Order, OrderId, OrderItem, OrderRepository,
-    Pending, Product, ProductId, ProductRepository, RepositoryError, Stock, StockError,
-    StockRepository, UnitOfWork,
+    Confirmed, Database, InMemoryDatabase, Money, Order, OrderId, OrderItem, OrderReader,
+    OrderRepository, Pending, Product, ProductId, ProductReader, ProductRepository,
+    RepositoryError, Stock, StockError, StockReader, StockRepository, UnitOfWork,
 };
 
 async fn failing_operation(

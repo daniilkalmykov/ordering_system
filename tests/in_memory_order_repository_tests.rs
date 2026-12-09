@@ -1,6 +1,6 @@
 use ordering_system::{
     Cancelled, Completed, Confirmed, InMemoryOrderRepository, Money, Order, OrderId, OrderItem,
-    OrderRepository, Pending, ProductId, RepositoryError,
+    OrderReader, OrderRepository, Pending, ProductId, RepositoryError,
 };
 
 #[tokio::test]

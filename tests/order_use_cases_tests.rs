@@ -1,7 +1,8 @@
 use ordering_system::{
     CreateOrderCommand, CreateOrderError, CreateOrderItemCommand, CreateOrderUseCase,
     CreateProductCommand, CreateProductUseCase, InMemoryOrderRepository, InMemoryProductRepository,
-    Money, Order, OrderError, OrderRepository, Pending, Product, ProductId, ProductRepository,
+    Money, Order, OrderError, OrderReader, Pending, Product, ProductId, ProductReader,
+    ProductRepository,
 };
 
 #[tokio::test]

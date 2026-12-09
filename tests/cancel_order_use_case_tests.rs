@@ -1,8 +1,8 @@
 use ordering_system::{
     CancelOrderCommand, CancelOrderError, CancelOrderUseCase, Cancelled, Completed,
     ConfirmOrderCommand, ConfirmOrderUseCase, Confirmed, Database, InMemoryDatabase, Money, Order,
-    OrderId, OrderItem, OrderRepository, Pending, Product, ProductId, ProductRepository, Stock,
-    StockError, StockRepository, UnitOfWork,
+    OrderId, OrderItem, OrderReader, OrderRepository, Pending, Product, ProductId,
+    ProductRepository, Stock, StockError, StockReader, StockRepository, UnitOfWork,
 };
 
 #[tokio::test]

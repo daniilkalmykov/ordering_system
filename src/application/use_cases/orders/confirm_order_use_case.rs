@@ -1,6 +1,6 @@
 use crate::{
-    Database, OrderId, OrderRepository, Pending, ProductId, RepositoryError, StockError,
-    StockRepository, TransactionError, UnitOfWork,
+    Database, OrderId, OrderReader, OrderRepository, Pending, ProductId, RepositoryError,
+    StockError, StockReader, StockRepository, TransactionError, UnitOfWork,
 };
 
 pub struct ConfirmOrderUseCase<'a, D: Database> {

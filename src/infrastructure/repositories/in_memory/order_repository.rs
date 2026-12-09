@@ -3,7 +3,7 @@ use std::collections::{HashMap, hash_map::Entry};
 use async_trait::async_trait;
 
 use crate::{
-    Order, OrderId, OrderRepository, Pending, RepositoryError, Status,
+    Order, OrderId, OrderReader, OrderRepository, Pending, RepositoryError, Status,
     infrastructure::order_record::OrderRecord,
 };
 
@@ -19,7 +19,7 @@ impl InMemoryOrderRepository {
 }
 
 #[async_trait]
-impl OrderRepository for InMemoryOrderRepository {
+impl OrderReader for InMemoryOrderRepository {
     async fn find_by_id<T: Status>(
         &self,
         id: OrderId,
@@ -44,7 +44,10 @@ impl OrderRepository for InMemoryOrderRepository {
             }
         }
     }
+}
 
+#[async_trait]
+impl OrderRepository for InMemoryOrderRepository {
     async fn insert(&mut self, order: Order<Pending>) -> Result<(), RepositoryError> {
         if let Entry::Vacant(entry) = self.items.entry(*order.id()) {
             entry.insert(OrderRecord::from(order));

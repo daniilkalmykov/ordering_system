@@ -1,8 +1,8 @@
 use ordering_system::{
     Cancelled, CompleteOrderCommand, CompleteOrderError, CompleteOrderUseCase, Completed,
-    Confirmed, Database, InMemoryDatabase, Money, Order, OrderId, OrderItem, OrderRepository,
-    Pending, Product, ProductId, ProductRepository, Status, Stock, StockError, StockRepository,
-    UnitOfWork,
+    Confirmed, Database, InMemoryDatabase, Money, Order, OrderId, OrderItem, OrderReader,
+    OrderRepository, Pending, Product, ProductId, ProductRepository, Status, Stock, StockError,
+    StockReader, StockRepository, UnitOfWork,
 };
 
 async fn seed_pending_order(

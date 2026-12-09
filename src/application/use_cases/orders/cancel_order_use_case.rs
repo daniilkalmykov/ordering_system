@@ -1,6 +1,6 @@
 use crate::{
-    Confirmed, Database, OrderId, OrderRepository, Pending, ProductId, RepositoryError, StockError,
-    StockRepository, TransactionError, UnitOfWork,
+    Confirmed, Database, OrderId, OrderReader, OrderRepository, Pending, ProductId,
+    RepositoryError, StockError, StockReader, StockRepository, TransactionError, UnitOfWork,
 };
 
 pub struct CancelOrderUseCase<'a, D: Database> {

@@ -2,7 +2,7 @@ use std::collections::{HashMap, hash_map::Entry};
 
 use async_trait::async_trait;
 
-use crate::{Product, ProductId, ProductRepository, RepositoryError};
+use crate::{Product, ProductId, ProductReader, ProductRepository, RepositoryError};
 
 #[derive(Default, Clone)]
 pub struct InMemoryProductRepository {
@@ -16,7 +16,7 @@ impl InMemoryProductRepository {
 }
 
 #[async_trait]
-impl ProductRepository for InMemoryProductRepository {
+impl ProductReader for InMemoryProductRepository {
     async fn find_all(&self) -> Result<Vec<Product>, RepositoryError> {
         Ok(self.items.values().cloned().collect())
     }
@@ -24,7 +24,10 @@ impl ProductRepository for InMemoryProductRepository {
     async fn find_by_id(&self, id: ProductId) -> Result<Option<Product>, RepositoryError> {
         Ok(self.items.get(&id).cloned())
     }
+}
 
+#[async_trait]
+impl ProductRepository for InMemoryProductRepository {
     async fn insert(&mut self, product: Product) -> Result<(), RepositoryError> {
         if let Entry::Vacant(entry) = self.items.entry(*product.id()) {
             entry.insert(product);

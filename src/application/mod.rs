@@ -1,9 +1,12 @@
 mod ports;
 
 pub use ports::Database;
+pub use ports::OrderReader;
 pub use ports::OrderRepository;
+pub use ports::ProductReader;
 pub use ports::ProductRepository;
 pub use ports::RepositoryError;
+pub use ports::StockReader;
 pub use ports::StockRepository;
 pub use ports::TransactionError;
 pub use ports::UnitOfWork;
