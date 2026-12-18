@@ -61,3 +61,7 @@ pub use infrastructure::InMemoryOrderRepository;
 pub use infrastructure::InMemoryProductRepository;
 pub use infrastructure::InMemoryStockRepository;
 pub use infrastructure::InMemoryUnitOfWork;
+
+mod postgres;
+
+pub use postgres::PostgresDatabase;

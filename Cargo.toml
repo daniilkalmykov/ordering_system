@@ -6,6 +6,12 @@ edition = "2024"
 [dependencies]
 async-trait = "0.1.92"
 uuid = { version = "1", features = ["v4"] }
+sqlx = { version = "0.9", default-features = false, features = [
+    "runtime-tokio",
+    "postgres",
+    "uuid",
+    "rust_decimal"
+] }
 
 [dev-dependencies]
 trybuild = "1"
