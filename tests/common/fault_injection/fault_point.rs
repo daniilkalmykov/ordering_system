@@ -16,3 +16,10 @@ pub enum FaultPoint {
     OrderInsert,
     OrderUpdate,
 }
+
+#[derive(Debug, Clone, Copy)]
+pub enum CommitFault {
+    Failed,
+    OutcomeUnknownBeforeApply,
+    OutcomeUnknownAfterApply,
+}

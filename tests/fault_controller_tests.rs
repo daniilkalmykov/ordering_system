@@ -1,4 +1,4 @@
-use crate::common::{FaultController, FaultPoint};
+use crate::common::{CommitFault, FaultController, FaultPoint};
 
 mod common;
 
@@ -164,4 +164,114 @@ fn reconfiguring_fault_preserves_call_count() {
     assert!(!controller.should_fail(FaultPoint::OrderUpdate));
 
     assert_eq!(controller.call_count(FaultPoint::OrderUpdate), 6);
+}
+
+#[test]
+fn commit_without_fault() {
+    let controller = FaultController::new();
+
+    assert_eq!(controller.call_count(FaultPoint::Commit), 0);
+    assert!(controller.on_commit().is_none());
+    assert_eq!(controller.call_count(FaultPoint::Commit), 1);
+    assert!(controller.on_commit().is_none());
+    assert_eq!(controller.call_count(FaultPoint::Commit), 2);
+}
+
+#[test]
+fn legacy_commit_failure() {
+    let controller = FaultController::new();
+
+    controller.fail_on(FaultPoint::Commit, 1);
+
+    assert!(matches!(controller.on_commit(), Some(CommitFault::Failed)));
+    assert!(controller.on_commit().is_none());
+    assert_eq!(controller.call_count(FaultPoint::Commit), 2);
+}
+
+#[test]
+fn explicit_commit_failure() {
+    let controller = FaultController::new();
+
+    controller.fail_commit_on(1, CommitFault::Failed);
+
+    assert!(matches!(controller.on_commit(), Some(CommitFault::Failed)));
+    assert!(controller.on_commit().is_none());
+    assert_eq!(controller.call_count(FaultPoint::Commit), 2);
+}
+
+#[test]
+fn unknown_before_apply_triggers_once() {
+    let controller = FaultController::new();
+
+    controller.fail_commit_on(2, CommitFault::OutcomeUnknownBeforeApply);
+
+    assert!(controller.on_commit().is_none());
+    assert!(matches!(
+        controller.on_commit(),
+        Some(CommitFault::OutcomeUnknownBeforeApply)
+    ));
+    assert!(controller.on_commit().is_none());
+    assert!(controller.on_commit().is_none());
+    assert_eq!(controller.call_count(FaultPoint::Commit), 4);
+}
+
+#[test]
+fn unknown_after_apply_triggers_once() {
+    let controller = FaultController::new();
+
+    controller.fail_commit_on(2, CommitFault::OutcomeUnknownAfterApply);
+
+    assert!(controller.on_commit().is_none());
+    assert!(matches!(
+        controller.on_commit(),
+        Some(CommitFault::OutcomeUnknownAfterApply)
+    ));
+    assert!(controller.on_commit().is_none());
+    assert!(controller.on_commit().is_none());
+    assert_eq!(controller.call_count(FaultPoint::Commit), 4);
+}
+
+#[test]
+fn reconfiguring_commit_fault() {
+    let controller = FaultController::new();
+
+    controller.fail_commit_on(3, CommitFault::OutcomeUnknownBeforeApply);
+    assert!(controller.on_commit().is_none());
+    assert!(controller.on_commit().is_none());
+    assert_eq!(controller.call_count(FaultPoint::Commit), 2);
+
+    controller.fail_commit_on(4, CommitFault::OutcomeUnknownAfterApply);
+    assert_eq!(controller.call_count(FaultPoint::Commit), 2);
+
+    // The old rule at occurrence 3 must have been replaced.
+    assert!(controller.on_commit().is_none());
+    assert!(matches!(
+        controller.on_commit(),
+        Some(CommitFault::OutcomeUnknownAfterApply)
+    ));
+    assert!(controller.on_commit().is_none());
+    assert_eq!(controller.call_count(FaultPoint::Commit), 5);
+}
+
+#[test]
+fn reset_clears_commit_fault() {
+    let controller = FaultController::new();
+
+    controller.fail_commit_on(2, CommitFault::OutcomeUnknownAfterApply);
+    controller.fail_on(FaultPoint::StockUpdate, 2);
+    assert!(controller.on_commit().is_none());
+    assert!(!controller.should_fail(FaultPoint::StockUpdate));
+    assert_eq!(controller.call_count(FaultPoint::Commit), 1);
+    assert_eq!(controller.call_count(FaultPoint::StockUpdate), 1);
+
+    controller.reset();
+
+    assert_eq!(controller.call_count(FaultPoint::Commit), 0);
+    assert_eq!(controller.call_count(FaultPoint::StockUpdate), 0);
+    for _ in 0..3 {
+        assert!(controller.on_commit().is_none());
+        assert!(!controller.should_fail(FaultPoint::StockUpdate));
+    }
+    assert_eq!(controller.call_count(FaultPoint::Commit), 3);
+    assert_eq!(controller.call_count(FaultPoint::StockUpdate), 3);
 }

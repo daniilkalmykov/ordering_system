@@ -35,6 +35,7 @@ impl OrderReader for FaultOrderRepository {
 #[async_trait]
 impl OrderRepository for FaultOrderRepository {
     async fn insert(&mut self, order: Order<Pending>) -> Result<(), RepositoryError> {
+        self.controller.record_order_insert_attempt(*order.id());
         if self.controller.should_fail(FaultPoint::OrderInsert) {
             return Err(RepositoryError::StorageFailure);
         }
