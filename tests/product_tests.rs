@@ -79,7 +79,7 @@ fn product_can_be_deactivated() {
 
     product.deactivate();
 
-    assert!(product.is_active() == false)
+    assert!(!product.is_active())
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn product_can_be_reactivated() {
 
     product.deactivate();
 
-    assert!(product.is_active() == false);
+    assert!(!product.is_active());
 
     product.activate();
 

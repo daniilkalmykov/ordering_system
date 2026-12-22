@@ -1,4 +1,4 @@
-mod common;
+pub mod common;
 #[path = "common/use_case_failures.rs"]
 mod support;
 
@@ -8,7 +8,9 @@ use ordering_system::{
     CreateOrderUseCase, Order, OrderItem, OrderReader, Pending, ReadDatabase, RepositoryError,
     TransactionError,
 };
-use support::{ExpectedCalls, Failure, InitialOrderState, OrderFixture, assert_order_absent, setup};
+use support::{
+    ExpectedCalls, Failure, InitialOrderState, OrderFixture, assert_order_absent, setup,
+};
 
 async fn assert_failure(failure: Failure, expected: ExpectedCalls) {
     let (mut db, controller) = setup();
@@ -113,11 +115,7 @@ async fn order_insert_failure() {
 
 #[tokio::test]
 async fn begin_failure() {
-    assert_failure(
-        Failure::Begin,
-        ExpectedCalls::default(),
-    )
-    .await;
+    assert_failure(Failure::Begin, ExpectedCalls::default()).await;
 }
 
 #[tokio::test]

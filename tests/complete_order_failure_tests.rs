@@ -1,10 +1,11 @@
-mod common;
+pub mod common;
 #[path = "common/use_case_failures.rs"]
 mod support;
 
 use common::FaultPoint;
 use ordering_system::{
-    CompleteOrderCommand, CompleteOrderError, CompleteOrderUseCase, RepositoryError, TransactionError,
+    CompleteOrderCommand, CompleteOrderError, CompleteOrderUseCase, RepositoryError,
+    TransactionError,
 };
 use support::{
     CommittedOrderState, ExpectedCalls, Failure, InitialOrderState, OrderFixture, setup,
@@ -22,7 +23,9 @@ async fn assert_failure(failure: Failure, expected: ExpectedCalls) {
         .await;
 
     let expected_error = match failure {
-        Failure::Repository(_, _) => CompleteOrderError::Repository(RepositoryError::StorageFailure),
+        Failure::Repository(_, _) => {
+            CompleteOrderError::Repository(RepositoryError::StorageFailure)
+        }
         Failure::Begin => CompleteOrderError::Transaction(TransactionError::BeginFailed),
         Failure::Commit => CompleteOrderError::Transaction(TransactionError::CommitFailed),
         Failure::CommitUnknownBeforeApply | Failure::CommitUnknownAfterApply => {
@@ -125,11 +128,7 @@ async fn order_update_failure() {
 
 #[tokio::test]
 async fn begin_failure() {
-    assert_failure(
-        Failure::Begin,
-        ExpectedCalls::default(),
-    )
-    .await;
+    assert_failure(Failure::Begin, ExpectedCalls::default()).await;
 }
 
 #[tokio::test]

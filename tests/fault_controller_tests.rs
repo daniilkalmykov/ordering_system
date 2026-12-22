@@ -1,6 +1,6 @@
 use crate::common::{CommitFault, FaultController, FaultPoint};
 
-mod common;
+pub mod common;
 
 #[test]
 fn no_faults_by_default() {

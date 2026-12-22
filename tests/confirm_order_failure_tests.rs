@@ -1,4 +1,4 @@
-mod common;
+pub mod common;
 #[path = "common/use_case_failures.rs"]
 mod support;
 
@@ -125,11 +125,7 @@ async fn order_update_failure() {
 
 #[tokio::test]
 async fn begin_failure() {
-    assert_failure(
-        Failure::Begin,
-        ExpectedCalls::default(),
-    )
-    .await;
+    assert_failure(Failure::Begin, ExpectedCalls::default()).await;
 }
 
 #[tokio::test]

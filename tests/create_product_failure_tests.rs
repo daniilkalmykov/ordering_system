@@ -1,4 +1,4 @@
-mod common;
+pub mod common;
 #[path = "common/use_case_failures.rs"]
 mod support;
 
@@ -22,7 +22,9 @@ async fn assert_failure(failure: Failure, expected: ExpectedCalls) {
         .await;
 
     let expected_error = match failure {
-        Failure::Repository(_, _) => CreateProductError::Repository(RepositoryError::StorageFailure),
+        Failure::Repository(_, _) => {
+            CreateProductError::Repository(RepositoryError::StorageFailure)
+        }
         Failure::Begin => CreateProductError::Transaction(TransactionError::BeginFailed),
         Failure::Commit => CreateProductError::Transaction(TransactionError::CommitFailed),
         Failure::CommitUnknownBeforeApply | Failure::CommitUnknownAfterApply => {
@@ -77,11 +79,7 @@ async fn product_insert_failure() {
 
 #[tokio::test]
 async fn begin_failure() {
-    assert_failure(
-        Failure::Begin,
-        ExpectedCalls::default(),
-    )
-    .await;
+    assert_failure(Failure::Begin, ExpectedCalls::default()).await;
 }
 
 #[tokio::test]

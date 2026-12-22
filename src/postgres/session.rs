@@ -40,8 +40,8 @@ pub enum PostgresConnection<'a> {
 impl PostgresConnection<'_> {
     pub(crate) fn connection(&mut self) -> &mut PgConnection {
         match self {
-            Self::Pool(connection) => &mut **connection,
-            Self::Transaction(transaction) => &mut ***transaction,
+            Self::Pool(connection) => connection,
+            Self::Transaction(transaction) => transaction,
         }
     }
 }

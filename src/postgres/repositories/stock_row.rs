@@ -17,7 +17,6 @@ impl TryFrom<StockRow> for Stock {
         let available = u32::try_from(value.available).map_err(|_| RepositoryError::InvalidData)?;
         let reserved = u32::try_from(value.reserved).map_err(|_| RepositoryError::InvalidData)?;
 
-        Ok(Self::restore(product_id, available, reserved)
-            .map_err(|_| RepositoryError::InvalidData)?)
+        Self::restore(product_id, available, reserved).map_err(|_| RepositoryError::InvalidData)
     }
 }

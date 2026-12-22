@@ -1,4 +1,4 @@
-mod common;
+pub mod common;
 
 use common::{FaultController, FaultPoint, FaultStockRepository};
 use ordering_system::{

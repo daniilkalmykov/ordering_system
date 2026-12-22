@@ -121,13 +121,13 @@ impl OrderRepository for PostgresOrderRepository {
             .await
             .map_err(map_sqlx_error)?;
 
-        let result = self.insert_order(&order, &mut *transaction).await?;
+        let result = self.insert_order(&order, &mut transaction).await?;
 
         if result.rows_affected() == 0 {
             return Err(RepositoryError::AlreadyExists);
         }
 
-        self.insert_order_item(&order, &mut *transaction).await?;
+        self.insert_order_item(&order, &mut transaction).await?;
 
         transaction.commit().await.map_err(map_sqlx_error)?;
         Ok(())
@@ -166,7 +166,7 @@ impl OrderRepository for PostgresOrderRepository {
         .await
         .map_err(map_sqlx_error)?;
 
-        self.insert_order_item(&order, &mut *transaction).await?;
+        self.insert_order_item(&order, &mut transaction).await?;
 
         transaction.commit().await.map_err(map_sqlx_error)?;
         Ok(())

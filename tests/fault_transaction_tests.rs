@@ -5,8 +5,7 @@ use ordering_system::{
     Cancelled, Completed, ConfirmOrderCommand, ConfirmOrderError, ConfirmOrderUseCase, Confirmed,
     Database, Money, Order, OrderId, OrderItem, OrderReader, OrderRepository, Pending, Product,
     ProductId, ProductReader, ProductRepository, ReadDatabase, RepositoryError, Stock, StockReader,
-    StockRepository,
-    TransactionError, UnitOfWork,
+    StockRepository, TransactionError, UnitOfWork,
 };
 
 fn setup() -> (FaultDatabase, FaultController) {

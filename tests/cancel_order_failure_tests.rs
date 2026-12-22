@@ -1,4 +1,4 @@
-mod common;
+pub mod common;
 #[path = "common/use_case_failures.rs"]
 mod support;
 

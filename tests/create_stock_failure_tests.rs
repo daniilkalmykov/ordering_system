@@ -1,4 +1,4 @@
-mod common;
+pub mod common;
 #[path = "common/use_case_failures.rs"]
 mod support;
 
@@ -6,7 +6,8 @@ use common::FaultPoint;
 use ordering_system::{
     Cancelled, Completed, Confirmed, CreateStockCommand, CreateStockError, CreateStockUseCase,
     Database, Order, OrderId, OrderItem, OrderReader, OrderRepository, Pending, ProductRepository,
-    ReadDatabase, RepositoryError, Stock, StockReader, StockRepository, TransactionError, UnitOfWork,
+    ReadDatabase, RepositoryError, Stock, StockReader, StockRepository, TransactionError,
+    UnitOfWork,
 };
 use support::{ExpectedCalls, Failure, assert_products, setup, two_products};
 
@@ -57,7 +58,9 @@ async fn assert_failure(failure: Failure, expected: ExpectedCalls) {
     assert_products(&db, &products).await;
     assert_eq!(
         db.stock_reader().find_by_product_id(target_id).await,
-        Ok(failure.persists_changes().then(|| Stock::new(target_id, 10)))
+        Ok(failure
+            .persists_changes()
+            .then(|| Stock::new(target_id, 10)))
     );
     assert_eq!(
         db.stock_reader().find_by_product_id(existing_id).await,
@@ -108,11 +111,7 @@ async fn stock_insert_failure() {
 
 #[tokio::test]
 async fn begin_failure() {
-    assert_failure(
-        Failure::Begin,
-        ExpectedCalls::default(),
-    )
-    .await;
+    assert_failure(Failure::Begin, ExpectedCalls::default()).await;
 }
 
 #[tokio::test]

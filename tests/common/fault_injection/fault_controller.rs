@@ -93,16 +93,13 @@ impl FaultController {
 
         let call_count = *call_count;
 
-        let rule = match lock.faults.get(&point) {
-            Some(rule) => rule,
-            None => return None,
-        };
+        let rule = lock.faults.get(&point)?;
 
         if call_count == rule.occurrence {
             return Some(rule.action);
         }
 
-        return None;
+        None
     }
 }
 

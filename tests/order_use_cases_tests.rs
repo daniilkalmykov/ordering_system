@@ -261,7 +261,7 @@ async fn create_order_with_nonexistent_product() {
         .execute(CreateOrderCommand {
             items: vec![
                 CreateOrderItemCommand {
-                    product_id: product_id,
+                    product_id,
                     quantity: 1,
                 },
                 CreateOrderItemCommand {
@@ -295,7 +295,7 @@ async fn create_order_with_inactive_product() {
         .execute(CreateOrderCommand {
             items: vec![
                 CreateOrderItemCommand {
-                    product_id: product_id,
+                    product_id,
                     quantity: 1,
                 },
                 CreateOrderItemCommand {
@@ -329,7 +329,7 @@ async fn create_order_with_zero_quantity() {
     let result = create_order_use_case
         .execute(CreateOrderCommand {
             items: vec![CreateOrderItemCommand {
-                product_id: product_id,
+                product_id,
                 quantity: 0,
             }],
         })
@@ -389,11 +389,11 @@ async fn create_order_with_duplicate_products() {
         .execute(CreateOrderCommand {
             items: vec![
                 CreateOrderItemCommand {
-                    product_id: product_id,
+                    product_id,
                     quantity: 10,
                 },
                 CreateOrderItemCommand {
-                    product_id: product_id,
+                    product_id,
                     quantity: 2,
                 },
             ],
@@ -426,7 +426,7 @@ async fn create_order_with_item_price_overflow() {
     let result = create_order_use_case
         .execute(CreateOrderCommand {
             items: vec![CreateOrderItemCommand {
-                product_id: product_id,
+                product_id,
                 quantity: 2,
             }],
         })

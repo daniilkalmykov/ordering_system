@@ -35,9 +35,6 @@ impl TryFrom<OrderItemRow> for OrderItem {
             None => return Err(RepositoryError::InvalidData),
         };
 
-        Ok(
-            Self::new(product_id, quantity, unit_price)
-                .map_err(|_| RepositoryError::InvalidData)?,
-        )
+        Self::new(product_id, quantity, unit_price).map_err(|_| RepositoryError::InvalidData)
     }
 }
