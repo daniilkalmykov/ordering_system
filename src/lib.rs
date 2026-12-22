@@ -64,4 +64,13 @@ pub use infrastructure::InMemoryUnitOfWork;
 
 mod postgres;
 
+pub use postgres::PostgresConnection;
 pub use postgres::PostgresDatabase;
+pub use postgres::PostgresOrderRepository;
+pub use postgres::PostgresProductRepository;
+pub use postgres::PostgresSession;
+pub use postgres::PostgresStockRepository;
+pub use postgres::PostgresUnitOfWork;
+pub(crate) use postgres::SharedTransaction;
+pub(crate) use postgres::map_commit_error;
+pub(crate) use postgres::map_sqlx_error;

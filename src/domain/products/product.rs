@@ -20,6 +20,15 @@ impl Product {
         }
     }
 
+    pub fn restore(id: ProductId, name: &str, price: Money, is_active: bool) -> Self {
+        Self {
+            id,
+            name: String::from(name),
+            price,
+            is_active,
+        }
+    }
+
     pub fn id(&self) -> &ProductId {
         &self.id
     }

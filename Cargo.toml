@@ -10,9 +10,12 @@ sqlx = { version = "0.9", default-features = false, features = [
     "runtime-tokio",
     "postgres",
     "uuid",
-    "rust_decimal"
+    "rust_decimal",
+    "macros",
+    "migrate"
 ] }
+rust_decimal = "1"
+tokio = { version = "1", features = ["macros", "rt", "sync"] }
 
 [dev-dependencies]
 trybuild = "1"
-tokio = { version = "1", features = ["macros", "rt"] }
