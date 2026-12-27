@@ -66,6 +66,7 @@ pub struct ExpectedCalls {
     pub order_find: usize,
     pub order_insert: usize,
     pub order_update: usize,
+    pub order_claim_key: usize,
 }
 
 pub fn assert_calls(
@@ -87,6 +88,7 @@ pub fn assert_calls(
         (FaultPoint::OrderFindById, expected.order_find),
         (FaultPoint::OrderInsert, expected.order_insert),
         (FaultPoint::OrderUpdate, expected.order_update),
+        (FaultPoint::OrderClaimKey, expected.order_claim_key),
     ] {
         assert_eq!(
             controller.call_count(point),

@@ -23,7 +23,7 @@ impl TryFrom<ProductRow> for Product {
 
         Ok(Product::restore(
             ProductId::from_uuid(value.id),
-            &value.name,
+            value.name,
             Money::new(price),
             value.is_active,
         ))

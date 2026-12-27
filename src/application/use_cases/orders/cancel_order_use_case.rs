@@ -1,3 +1,5 @@
+use super::RetryableOrderAction;
+
 use crate::{
     Confirmed, Database, OrderId, OrderReader, OrderRepository, Pending, ProductId,
     RepositoryError, StockError, StockReader, StockRepository, TransactionError, UnitOfWork,
@@ -13,8 +15,14 @@ impl<'a, D: Database> CancelOrderUseCase<'a, D> {
     }
 
     pub async fn execute(&mut self, command: CancelOrderCommand) -> Result<(), CancelOrderError> {
-        let order_id = command.order_id;
+        self.execute_with_retry(command.order_id).await
+    }
+}
 
+impl<'a, D: Database> RetryableOrderAction for CancelOrderUseCase<'a, D> {
+    type Error = CancelOrderError;
+
+    async fn execute_once(&mut self, order_id: OrderId) -> Result<(), Self::Error> {
         let mut transaction = self.database.begin().await?;
 
         let (cancelled_order, requires_stock_release) =
@@ -31,7 +39,7 @@ impl<'a, D: Database> CancelOrderUseCase<'a, D> {
             };
 
         if requires_stock_release {
-            for item in cancelled_order.items() {
+            for item in super::items_in_stock_order(cancelled_order.items()) {
                 let product_id = *item.id();
 
                 let mut stock = transaction
@@ -52,6 +60,14 @@ impl<'a, D: Database> CancelOrderUseCase<'a, D> {
         transaction.commit().await?;
 
         Ok(())
+    }
+
+    fn is_conflict(err: &Self::Error) -> bool {
+        matches!(
+            err,
+            CancelOrderError::Repository(RepositoryError::Conflict)
+                | CancelOrderError::Transaction(TransactionError::Conflict)
+        )
     }
 }
 

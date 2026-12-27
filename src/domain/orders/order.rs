@@ -62,41 +62,21 @@ impl Order<Pending> {
     }
 
     pub fn confirm(self) -> Order<Confirmed> {
-        Order {
-            id: self.id,
-            items: self.items,
-            _state: PhantomData,
-            total_price: self.total_price,
-        }
+        self.transition()
     }
 
     pub fn cancel(self) -> Order<Cancelled> {
-        Order {
-            id: self.id,
-            items: self.items,
-            _state: PhantomData,
-            total_price: self.total_price,
-        }
+        self.transition()
     }
 }
 
 impl Order<Confirmed> {
     pub fn complete(self) -> Order<Completed> {
-        Order {
-            id: self.id,
-            items: self.items,
-            _state: PhantomData,
-            total_price: self.total_price,
-        }
+        self.transition()
     }
 
     pub fn cancel(self) -> Order<Cancelled> {
-        Order {
-            id: self.id,
-            items: self.items,
-            _state: PhantomData,
-            total_price: self.total_price,
-        }
+        self.transition()
     }
 }
 
@@ -154,6 +134,15 @@ impl<State: Status> Order<State> {
             _state: PhantomData,
             total_price,
         })
+    }
+
+    fn transition<Next: Status>(self) -> Order<Next> {
+        Order {
+            id: self.id,
+            items: self.items,
+            _state: PhantomData,
+            total_price: self.total_price,
+        }
     }
 }
 

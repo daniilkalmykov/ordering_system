@@ -32,7 +32,7 @@ impl PostgresSession {
     }
 }
 
-pub enum PostgresConnection<'a> {
+pub(crate) enum PostgresConnection<'a> {
     Pool(PoolConnection<Postgres>),
     Transaction(MutexGuard<'a, Transaction<'static, Postgres>>),
 }

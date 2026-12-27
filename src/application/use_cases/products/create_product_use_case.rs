@@ -17,7 +17,7 @@ impl<'a, D: Database> CreateProductUseCase<'a, D> {
         command: CreateProductCommand,
     ) -> Result<ProductId, CreateProductError> {
         let id = ProductId::new();
-        let product = Product::new(id, &command.name, command.price);
+        let product = Product::new(id, command.name, command.price);
 
         let mut transaction = self.database.begin().await?;
 

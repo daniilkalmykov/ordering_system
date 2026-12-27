@@ -5,6 +5,12 @@ pub(crate) fn map_sqlx_error(error: sqlx::Error) -> RepositoryError {
         sqlx::Error::ColumnDecode { .. } | sqlx::Error::Decode(_) => RepositoryError::InvalidData,
 
         sqlx::Error::Database(error)
+            if matches!(error.code().as_deref(), Some("40001" | "40P01")) =>
+        {
+            RepositoryError::Conflict
+        }
+
+        sqlx::Error::Database(error)
             if error.is_foreign_key_violation() || error.is_check_violation() =>
         {
             RepositoryError::InvalidData

@@ -11,19 +11,19 @@ pub struct Product {
 }
 
 impl Product {
-    pub fn new(id: ProductId, name: &str, price: Money) -> Self {
+    pub fn new(id: ProductId, name: impl Into<String>, price: Money) -> Self {
         Self {
             id,
-            name: String::from(name),
+            name: name.into(),
             price,
             is_active: true,
         }
     }
 
-    pub fn restore(id: ProductId, name: &str, price: Money, is_active: bool) -> Self {
+    pub fn restore(id: ProductId, name: impl Into<String>, price: Money, is_active: bool) -> Self {
         Self {
             id,
-            name: String::from(name),
+            name: name.into(),
             price,
             is_active,
         }
@@ -51,6 +51,10 @@ impl Product {
 
     pub fn deactivate(&mut self) {
         self.is_active = false;
+    }
+
+    pub(crate) fn into_parts(self) -> (ProductId, String, Money, bool) {
+        (self.id, self.name, self.price, self.is_active)
     }
 }
 

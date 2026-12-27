@@ -1,3 +1,5 @@
+use super::RetryableOrderAction;
+
 use crate::{
     Database, OrderId, OrderReader, OrderRepository, Pending, ProductId, RepositoryError,
     StockError, StockReader, StockRepository, TransactionError, UnitOfWork,
@@ -13,8 +15,14 @@ impl<'a, D: Database> ConfirmOrderUseCase<'a, D> {
     }
 
     pub async fn execute(&mut self, command: ConfirmOrderCommand) -> Result<(), ConfirmOrderError> {
-        let order_id = command.order_id;
+        self.execute_with_retry(command.order_id).await
+    }
+}
 
+impl<'a, D: Database> RetryableOrderAction for ConfirmOrderUseCase<'a, D> {
+    type Error = ConfirmOrderError;
+
+    async fn execute_once(&mut self, order_id: OrderId) -> Result<(), Self::Error> {
         let mut transaction = self.database.begin().await?;
 
         let order = transaction
@@ -23,7 +31,7 @@ impl<'a, D: Database> ConfirmOrderUseCase<'a, D> {
             .await?
             .ok_or(ConfirmOrderError::OrderNotPendingOrNotFound(order_id))?;
 
-        for item in order.items() {
+        for item in super::items_in_stock_order(order.items()) {
             let product_id = *item.id();
 
             let mut stock = transaction
@@ -44,6 +52,14 @@ impl<'a, D: Database> ConfirmOrderUseCase<'a, D> {
         transaction.commit().await?;
 
         Ok(())
+    }
+
+    fn is_conflict(err: &Self::Error) -> bool {
+        matches!(
+            err,
+            ConfirmOrderError::Repository(RepositoryError::Conflict)
+                | ConfirmOrderError::Transaction(TransactionError::Conflict)
+        )
     }
 }
 

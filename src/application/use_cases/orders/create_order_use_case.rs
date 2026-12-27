@@ -1,6 +1,9 @@
+use std::time::Duration;
+
 use crate::{
-    Database, Order, OrderError, OrderId, OrderItem, OrderRepository, ProductId, ProductReader,
-    RepositoryError, TransactionError, UnitOfWork,
+    CreationKeyClaim, Database, IdempotencyKey, Order, OrderCreationKeys, OrderError, OrderId,
+    OrderItem, OrderRepository, ProductId, ProductReader, RepositoryError, TransactionError,
+    UnitOfWork,
 };
 
 pub struct CreateOrderUseCase<'a, D: Database> {
@@ -16,11 +19,63 @@ impl<'a, D: Database> CreateOrderUseCase<'a, D> {
         &mut self,
         command: CreateOrderCommand,
     ) -> Result<OrderId, CreateOrderError> {
-        let mut items = Vec::with_capacity(command.items.len());
+        self.execute_once(&command, None).await
+    }
 
+    pub async fn execute_with_key(
+        &mut self,
+        command: CreateOrderCommand,
+        key: &IdempotencyKey,
+    ) -> Result<OrderId, CreateOrderError> {
+        let requested_items: Vec<(ProductId, u32)> = command
+            .items
+            .iter()
+            .map(|item| (item.product_id, item.quantity))
+            .collect();
+
+        let input = CreationKeyInput {
+            key,
+            items: requested_items,
+        };
+
+        for delay_ms in super::retry::RETRY_DELAYS_MS {
+            match self.execute_once(&command, Some(&input)).await {
+                Err(err) if Self::is_conflict(&err) => {
+                    tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+                }
+                result => return result,
+            }
+        }
+
+        self.execute_once(&command, Some(&input)).await
+    }
+
+    async fn execute_once(
+        &mut self,
+        command: &CreateOrderCommand,
+        input: Option<&CreationKeyInput<'_>>,
+    ) -> Result<OrderId, CreateOrderError> {
         let mut transaction = self.database.begin().await?;
 
-        for item in command.items {
+        let proposed_id = OrderId::new();
+
+        if let Some(input) = input {
+            match transaction
+                .orders()
+                .claim_creation_key(input.key, &input.items, proposed_id)
+                .await?
+            {
+                CreationKeyClaim::Replay(order_id) => return Ok(order_id),
+                CreationKeyClaim::Mismatch => {
+                    return Err(CreateOrderError::IdempotencyKeyReused);
+                }
+                CreationKeyClaim::Claimed => {}
+            }
+        }
+
+        let mut items = Vec::with_capacity(command.items.len());
+
+        for item in &command.items {
             if let Some(product) = transaction.products().find_by_id(item.product_id).await? {
                 if !product.is_active() {
                     return Err(CreateOrderError::ProductInactive(*product.id()));
@@ -36,15 +91,27 @@ impl<'a, D: Database> CreateOrderUseCase<'a, D> {
             return Err(CreateOrderError::ProductNotFound(item.product_id));
         }
 
-        let id = OrderId::new();
-        let order = Order::new(id, items)?;
+        let order = Order::new(proposed_id, items)?;
 
         transaction.orders().insert(order).await?;
 
         transaction.commit().await?;
 
-        Ok(id)
+        Ok(proposed_id)
     }
+
+    fn is_conflict(err: &CreateOrderError) -> bool {
+        matches!(
+            err,
+            CreateOrderError::Repository(RepositoryError::Conflict)
+                | CreateOrderError::Transaction(TransactionError::Conflict)
+        )
+    }
+}
+
+struct CreationKeyInput<'a> {
+    key: &'a IdempotencyKey,
+    items: Vec<(ProductId, u32)>,
 }
 
 pub struct CreateOrderCommand {
@@ -63,6 +130,7 @@ pub enum CreateOrderError {
     ProductNotFound(ProductId),
     ProductInactive(ProductId),
     Transaction(TransactionError),
+    IdempotencyKeyReused,
 }
 
 impl From<RepositoryError> for CreateOrderError {

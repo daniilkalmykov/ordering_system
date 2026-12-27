@@ -3,13 +3,16 @@ use std::collections::{HashMap, hash_map::Entry};
 use async_trait::async_trait;
 
 use crate::{
-    Order, OrderId, OrderReader, OrderRepository, Pending, RepositoryError, Status,
+    CreationKeyClaim::{self, Replay},
+    IdempotencyKey, Order, OrderCreationKeys, OrderId, OrderReader, OrderRepository, Pending,
+    ProductId, RepositoryError, Status,
     infrastructure::order_record::OrderRecord,
 };
 
 #[derive(Default, Clone)]
 pub struct InMemoryOrderRepository {
     items: HashMap<OrderId, OrderRecord>,
+    keys: HashMap<IdempotencyKey, CreationRecord>,
 }
 
 impl InMemoryOrderRepository {
@@ -67,4 +70,40 @@ impl OrderRepository for InMemoryOrderRepository {
 
         Err(RepositoryError::NotFound)
     }
+}
+
+#[async_trait]
+impl OrderCreationKeys for InMemoryOrderRepository {
+    async fn claim_creation_key(
+        &mut self,
+        key: &IdempotencyKey,
+        items: &[(ProductId, u32)],
+        proposed_id: OrderId,
+    ) -> Result<CreationKeyClaim, RepositoryError> {
+        match self.keys.entry(key.clone()) {
+            Entry::Occupied(occupied_entry) => {
+                let record = occupied_entry.get();
+
+                if record.items == items {
+                    Ok(Replay(record.order_id))
+                } else {
+                    Ok(CreationKeyClaim::Mismatch)
+                }
+            }
+            Entry::Vacant(vacant_entry) => {
+                vacant_entry.insert(CreationRecord {
+                    items: Vec::from(items),
+                    order_id: proposed_id,
+                });
+
+                Ok(CreationKeyClaim::Claimed)
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+struct CreationRecord {
+    items: Vec<(ProductId, u32)>,
+    order_id: OrderId,
 }

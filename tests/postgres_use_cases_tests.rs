@@ -11,6 +11,7 @@ use ordering_system::{
     StockReader, StockRepository, UnitOfWork,
 };
 use sqlx::PgPool;
+use uuid::Uuid;
 
 async fn create_product(db: &mut PostgresDatabase, name: &str, price: u64) -> ProductId {
     CreateProductUseCase::new(db)
@@ -101,8 +102,18 @@ struct TwoItemOrder {
 
 impl TwoItemOrder {
     async fn pending(db: &mut PostgresDatabase, second_available: u32) -> Self {
-        let first = create_product(db, "Coffee", 250).await;
-        let second = create_product(db, "Tea", 120).await;
+        // The successful write must precede the failing one even when stock
+        // access is sorted by UUID. Keep the sequence trigger as evidence.
+        let first = ProductId::from_uuid(Uuid::from_u128(1));
+        let second = ProductId::from_uuid(Uuid::from_u128(2));
+        let mut tx = db.begin().await.unwrap();
+        for (id, name, price) in [(first, "Coffee", 250), (second, "Tea", 120)] {
+            tx.products()
+                .insert(Product::new(id, name, Money::new(price)))
+                .await
+                .unwrap();
+        }
+        tx.commit().await.unwrap();
         create_stock(db, first, 10).await;
         create_stock(db, second, second_available).await;
 
@@ -596,4 +607,77 @@ async fn full_order_lifecycle(pool: PgPool) {
         .unwrap();
     assert_order::<Completed>(&reader, order_id, &items, 750).await;
     assert_stock(&reader, product_id, 7, 0).await;
+}
+
+// 04. Verify exact positions as well as the order returned by the reader.
+// ORDER BY position alone would hide gaps or a shift to one-based numbering.
+async fn assert_positions<S: Status>(
+    pool: &PgPool,
+    db: &PostgresDatabase,
+    order_id: OrderId,
+    expected: [(ProductId, u32, u64); 2],
+) {
+    assert_order::<S>(db, order_id, &expected, 990).await;
+    let rows: Vec<(i64, Uuid)> = sqlx::query_as(
+        "SELECT position, product_id FROM order_items WHERE order_id = $1 ORDER BY position",
+    )
+    .bind(*order_id.as_uuid())
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        rows,
+        [(0, *expected[0].0.as_uuid()), (1, *expected[1].0.as_uuid())]
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "Requires running PostgreSQL"]
+async fn stock_write_order_preserves_order_item_positions(pool: PgPool) {
+    let mut db = PostgresDatabase::from_pool(pool.clone());
+    let coffee = create_product(&mut db, "Coffee", 250).await;
+    let tea = create_product(&mut db, "Tea", 120).await;
+    create_stock(&mut db, coffee, 20).await;
+    create_stock(&mut db, tea, 20).await;
+    let xy = [(coffee, 3, 250), (tea, 2, 120)];
+    let yx = [xy[1], xy[0]];
+    let mut orders = Vec::new();
+    for complete in [false, true] {
+        for expected in [xy, yx] {
+            let command = order_command(&expected.map(|(id, quantity, _)| (id, quantity)));
+            let order_id = CreateOrderUseCase::new(&mut db)
+                .execute(command)
+                .await
+                .unwrap();
+            assert_positions::<Pending>(&pool, &db, order_id, expected).await;
+            orders.push((order_id, expected, complete));
+        }
+    }
+    // A catalog change must not reprice a position when the order is rewritten.
+    sqlx::query("UPDATE products SET price = price + 100")
+        .execute(&pool)
+        .await
+        .unwrap();
+    for (order_id, expected, complete) in orders {
+        ConfirmOrderUseCase::new(&mut db)
+            .execute(ConfirmOrderCommand { order_id })
+            .await
+            .unwrap();
+        assert_positions::<Confirmed>(&pool, &db, order_id, expected).await;
+        if complete {
+            CompleteOrderUseCase::new(&mut db)
+                .execute(CompleteOrderCommand { order_id })
+                .await
+                .unwrap();
+            assert_positions::<Completed>(&pool, &db, order_id, expected).await;
+        } else {
+            CancelOrderUseCase::new(&mut db)
+                .execute(CancelOrderCommand { order_id })
+                .await
+                .unwrap();
+            assert_positions::<Cancelled>(&pool, &db, order_id, expected).await;
+        }
+    }
+    assert_stock(&db, coffee, 14, 0).await;
+    assert_stock(&db, tea, 16, 0).await;
 }

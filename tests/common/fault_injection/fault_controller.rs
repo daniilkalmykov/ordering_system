@@ -3,7 +3,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use ordering_system::OrderId;
+use ordering_system::{OrderId, ProductId, RepositoryError};
 
 use crate::common::CommitFault;
 
@@ -28,7 +28,7 @@ impl FaultController {
         lock.faults.insert(
             point,
             FaultRule {
-                occurrence,
+                occurrences: vec![occurrence],
                 action: FaultAction::Fail,
             },
         );
@@ -42,10 +42,40 @@ impl FaultController {
         lock.faults.insert(
             FaultPoint::Commit,
             FaultRule {
-                occurrence,
+                occurrences: vec![occurrence],
                 action: FaultAction::Commit(commit_fault),
             },
         );
+    }
+
+    // Each occurrence is a one-based call number at this fault point.
+    // Conflict models an aborted attempt, never an ambiguous commit.
+    pub fn conflict_on(&self, point: FaultPoint, occurrences: &[usize]) {
+        assert!(matches!(
+            point,
+            FaultPoint::StockUpdate | FaultPoint::Commit | FaultPoint::OrderClaimKey
+        ));
+        assert!(!occurrences.is_empty() && !occurrences.contains(&0));
+        self.state.lock().unwrap().faults.insert(
+            point,
+            FaultRule {
+                occurrences: occurrences.to_vec(),
+                action: FaultAction::Conflict,
+            },
+        );
+    }
+
+    pub fn on_stock_update(&self, product: ProductId) -> Result<(), RepositoryError> {
+        self.state.lock().unwrap().stock_updates.push(product);
+        match self.register_call(FaultPoint::StockUpdate) {
+            Some(FaultAction::Conflict) => Err(RepositoryError::Conflict),
+            Some(_) => Err(RepositoryError::StorageFailure),
+            None => Ok(()),
+        }
+    }
+
+    pub fn stock_updates(&self) -> Vec<ProductId> {
+        self.state.lock().unwrap().stock_updates.clone()
     }
 
     pub fn should_fail(&self, point: FaultPoint) -> bool {
@@ -54,6 +84,7 @@ impl FaultController {
 
     pub fn on_commit(&self) -> Option<CommitFault> {
         match self.register_call(FaultPoint::Commit) {
+            Some(FaultAction::Conflict) => Some(CommitFault::Conflict),
             Some(FaultAction::Fail) => Some(CommitFault::Failed),
             Some(FaultAction::Commit(fault)) => Some(fault),
             None => None,
@@ -84,6 +115,14 @@ impl FaultController {
         *lock = FaultState::default();
     }
 
+    pub fn on_order_claim_key(&self) -> Result<(), RepositoryError> {
+        match self.register_call(FaultPoint::OrderClaimKey) {
+            Some(FaultAction::Conflict) => Err(RepositoryError::Conflict),
+            Some(_) => Err(RepositoryError::StorageFailure),
+            None => Ok(()),
+        }
+    }
+
     fn register_call(&self, point: FaultPoint) -> Option<FaultAction> {
         let mut lock = self.state.lock().unwrap();
 
@@ -95,7 +134,7 @@ impl FaultController {
 
         let rule = lock.faults.get(&point)?;
 
-        if call_count == rule.occurrence {
+        if rule.occurrences.contains(&call_count) {
             return Some(rule.action);
         }
 
@@ -108,16 +147,18 @@ struct FaultState {
     call_counts: HashMap<FaultPoint, usize>,
     faults: HashMap<FaultPoint, FaultRule>,
     order_insert_attempts: Vec<OrderId>,
+    stock_updates: Vec<ProductId>,
 }
 
 #[derive(Debug, Clone, Copy)]
 enum FaultAction {
     Fail,
+    Conflict,
     Commit(CommitFault),
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug)]
 struct FaultRule {
-    occurrence: usize,
+    occurrences: Vec<usize>,
     action: FaultAction,
 }

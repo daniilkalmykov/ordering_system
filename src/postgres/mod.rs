@@ -6,7 +6,6 @@ pub use repositories::PostgresStockRepository;
 
 mod session;
 
-pub use session::PostgresConnection;
 pub use session::PostgresSession;
 pub use session::SharedTransaction;
 

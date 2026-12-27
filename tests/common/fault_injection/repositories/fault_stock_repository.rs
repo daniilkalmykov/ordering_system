@@ -42,9 +42,7 @@ impl StockRepository for FaultStockRepository {
     }
 
     async fn update(&mut self, stock: Stock) -> Result<(), RepositoryError> {
-        if self.controller.should_fail(FaultPoint::StockUpdate) {
-            return Err(RepositoryError::StorageFailure);
-        }
+        self.controller.on_stock_update(*stock.product_id())?;
 
         self.inner.update(stock).await
     }

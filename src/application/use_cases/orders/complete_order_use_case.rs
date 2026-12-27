@@ -1,3 +1,5 @@
+use super::RetryableOrderAction;
+
 use crate::{
     Confirmed, Database, OrderId, OrderReader, OrderRepository, ProductId, RepositoryError,
     StockError, StockReader, StockRepository, TransactionError, UnitOfWork,
@@ -16,8 +18,14 @@ impl<'a, D: Database> CompleteOrderUseCase<'a, D> {
         &mut self,
         command: CompleteOrderCommand,
     ) -> Result<(), CompleteOrderError> {
-        let order_id = command.order_id;
+        self.execute_with_retry(command.order_id).await
+    }
+}
 
+impl<'a, D: Database> RetryableOrderAction for CompleteOrderUseCase<'a, D> {
+    type Error = CompleteOrderError;
+
+    async fn execute_once(&mut self, order_id: OrderId) -> Result<(), Self::Error> {
         let mut transaction = self.database.begin().await?;
 
         let order = transaction
@@ -26,7 +34,7 @@ impl<'a, D: Database> CompleteOrderUseCase<'a, D> {
             .await?
             .ok_or(CompleteOrderError::OrderNotConfirmedOrNotFound(order_id))?;
 
-        for item in order.items() {
+        for item in super::items_in_stock_order(order.items()) {
             let product_id = *item.id();
 
             let mut stock = transaction
@@ -47,6 +55,14 @@ impl<'a, D: Database> CompleteOrderUseCase<'a, D> {
         transaction.commit().await?;
 
         Ok(())
+    }
+
+    fn is_conflict(err: &Self::Error) -> bool {
+        matches!(
+            err,
+            CompleteOrderError::Repository(RepositoryError::Conflict)
+                | CompleteOrderError::Transaction(TransactionError::Conflict)
+        )
     }
 }
 

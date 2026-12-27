@@ -56,6 +56,7 @@ impl<'a> UnitOfWork for FaultUnitOfWork<'a> {
         let fault = self.controller.on_commit();
 
         match fault {
+            Some(CommitFault::Conflict) => return Err(TransactionError::Conflict),
             Some(CommitFault::Failed) => {
                 return Err(TransactionError::CommitFailed);
             }

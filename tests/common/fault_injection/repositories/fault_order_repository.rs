@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use ordering_system::{
-    InMemoryOrderRepository, Order, OrderId, OrderReader, OrderRepository, Pending,
-    RepositoryError, Status,
+    CreationKeyClaim, IdempotencyKey, InMemoryOrderRepository, Order, OrderCreationKeys, OrderId,
+    OrderReader, OrderRepository, Pending, ProductId, RepositoryError, Status,
 };
 
 use crate::common::{FaultController, FaultPoint};
@@ -49,5 +49,19 @@ impl OrderRepository for FaultOrderRepository {
         }
 
         self.inner.update(order).await
+    }
+}
+
+#[async_trait]
+impl OrderCreationKeys for FaultOrderRepository {
+    async fn claim_creation_key(
+        &mut self,
+        key: &IdempotencyKey,
+        items: &[(ProductId, u32)],
+        proposed_id: OrderId,
+    ) -> Result<CreationKeyClaim, RepositoryError> {
+        self.controller.on_order_claim_key()?;
+
+        self.inner.claim_creation_key(key, items, proposed_id).await
     }
 }

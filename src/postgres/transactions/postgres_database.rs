@@ -20,16 +20,7 @@ impl PostgresDatabase {
             .connect(database_url)
             .await?;
 
-        let products = PostgresProductRepository::new(PostgresSession::Pool(pool.clone()));
-        let stocks = PostgresStockRepository::new(PostgresSession::Pool(pool.clone()));
-        let orders = PostgresOrderRepository::new(PostgresSession::Pool(pool.clone()));
-
-        Ok(Self {
-            pool,
-            products,
-            stocks,
-            orders,
-        })
+        Ok(Self::from_pool(pool))
     }
 
     /// Build the database and its readers from the same connection pool.
@@ -63,7 +54,8 @@ impl Database for PostgresDatabase {
     async fn begin(&mut self) -> Result<Self::Transaction<'_>, TransactionError> {
         let transaction = self
             .pool
-            .begin()
+            // Reject updates to rows changed since this transaction read its snapshot.
+            .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ")
             .await
             .map_err(|_| TransactionError::BeginFailed)?;
 

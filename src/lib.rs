@@ -36,13 +36,17 @@ pub use application::CreateProductUseCase;
 pub use application::CreateStockCommand;
 pub use application::CreateStockError;
 pub use application::CreateStockUseCase;
+pub use application::CreationKeyClaim;
 pub use application::Database;
 pub use application::GetProductError;
 pub use application::GetProductUseCase;
 pub use application::GetStockError;
 pub use application::GetStockUseCase;
+pub use application::IdempotencyKey;
+pub use application::IdempotencyKeyError;
 pub use application::ListProductsError;
 pub use application::ListProductsUseCase;
+pub use application::OrderCreationKeys;
 pub use application::OrderReader;
 pub use application::OrderRepository;
 pub use application::ProductReader;
@@ -64,7 +68,6 @@ pub use infrastructure::InMemoryUnitOfWork;
 
 mod postgres;
 
-pub use postgres::PostgresConnection;
 pub use postgres::PostgresDatabase;
 pub use postgres::PostgresOrderRepository;
 pub use postgres::PostgresProductRepository;
@@ -77,6 +80,7 @@ pub(crate) use postgres::map_sqlx_error;
 
 mod presentation;
 
+pub use presentation::ApiError;
 pub use presentation::AppState;
 pub use presentation::build_router;
 pub use presentation::run_server;

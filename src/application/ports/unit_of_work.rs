@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 
 use super::TransactionError;
-use crate::{OrderRepository, ProductRepository, StockRepository};
+use crate::{OrderCreationKeys, OrderRepository, ProductRepository, StockRepository};
 
 /// Represents an isolated database transaction.
 ///
@@ -20,7 +20,7 @@ use crate::{OrderRepository, ProductRepository, StockRepository};
 pub trait UnitOfWork: Send {
     type Products: ProductRepository;
     type Stocks: StockRepository;
-    type Orders: OrderRepository;
+    type Orders: OrderRepository + OrderCreationKeys;
 
     fn products(&mut self) -> &mut Self::Products;
     fn stocks(&mut self) -> &mut Self::Stocks;

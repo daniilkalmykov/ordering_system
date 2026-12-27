@@ -22,3 +22,15 @@ mod complete_order_use_case;
 pub use complete_order_use_case::CompleteOrderCommand;
 pub use complete_order_use_case::CompleteOrderError;
 pub use complete_order_use_case::CompleteOrderUseCase;
+
+mod retry;
+use retry::RetryableOrderAction;
+
+use crate::OrderItem;
+
+fn items_in_stock_order(items: &[OrderItem]) -> Vec<&OrderItem> {
+    let mut sorted: Vec<_> = items.iter().collect();
+
+    sorted.sort_unstable_by_key(|item| *item.id().as_uuid());
+    sorted
+}

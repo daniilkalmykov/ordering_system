@@ -36,6 +36,14 @@ impl PostgresUnitOfWork {
             orders,
         }
     }
+
+    fn into_transaction(self) -> Option<Transaction<'static, Postgres>> {
+        drop(self.products);
+        drop(self.stocks);
+        drop(self.orders);
+
+        Arc::into_inner(self.transaction).map(Mutex::into_inner)
+    }
 }
 
 #[async_trait]
@@ -57,14 +65,9 @@ impl UnitOfWork for PostgresUnitOfWork {
     }
 
     async fn commit(self) -> Result<(), TransactionError> {
-        drop(self.products);
-        drop(self.stocks);
-        drop(self.orders);
-
-        let mutex =
-            Arc::try_unwrap(self.transaction).map_err(|_| TransactionError::CommitFailed)?;
-
-        let mut transaction = mutex.into_inner();
+        let mut transaction = self
+            .into_transaction()
+            .ok_or(TransactionError::CommitFailed)?;
 
         // PostgreSQL accepts COMMIT on an aborted transaction as ROLLBACK.
         // SQLx 0.9.1 does not surface that command tag. A statement in the
@@ -81,14 +84,9 @@ impl UnitOfWork for PostgresUnitOfWork {
     }
 
     async fn rollback(self) -> Result<(), TransactionError> {
-        drop(self.products);
-        drop(self.stocks);
-        drop(self.orders);
-
-        let mutex =
-            Arc::try_unwrap(self.transaction).map_err(|_| TransactionError::RollbackFailed)?;
-
-        let transaction = mutex.into_inner();
+        let transaction = self
+            .into_transaction()
+            .ok_or(TransactionError::RollbackFailed)?;
 
         transaction
             .rollback()

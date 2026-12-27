@@ -1,18 +1,23 @@
 #[path = "common/postgres.rs"]
 mod postgres;
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use ordering_system::{
-    ConfirmOrderCommand, ConfirmOrderError, ConfirmOrderUseCase, Confirmed, Database, Money, Order,
-    OrderId, OrderReader, OrderRepository, Pending, PostgresDatabase, PostgresUnitOfWork, Product,
-    ProductId, ProductReader, ProductRepository, ReadDatabase, RepositoryError, Stock, StockError,
-    StockReader, StockRepository, TransactionError, UnitOfWork,
+    ConfirmOrderCommand, ConfirmOrderError, ConfirmOrderUseCase, Confirmed, CreationKeyClaim,
+    Database, IdempotencyKey, Money, Order, OrderCreationKeys, OrderId, OrderReader,
+    OrderRepository, Pending, PostgresDatabase, PostgresSession, PostgresStockRepository,
+    PostgresUnitOfWork, Product, ProductId, ProductReader, ProductRepository, ReadDatabase,
+    RepositoryError, Stock, StockError, StockReader, StockRepository, TransactionError, UnitOfWork,
 };
 use postgres::{assert_no_order_rows, item, order_with_missing_second_product};
 use sqlx::{
     PgPool,
     postgres::{PgConnectOptions, PgPoolOptions},
+};
+use tokio::{
+    sync::{Barrier, Mutex, oneshot},
+    time::timeout,
 };
 
 struct Purchase {
@@ -458,4 +463,287 @@ async fn commit_aborted_transaction_returns_error(pool: PgPool) {
         Ok(None)
     );
     assert_eq!(result, Err(TransactionError::CommitFailed));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "Requires running PostgreSQL"]
+async fn stale_stock_update_cannot_overwrite_a_committed_reservation(pool: PgPool) {
+    let mut db = PostgresDatabase::from_pool(pool.clone());
+    let mut other = PostgresDatabase::from_pool(pool);
+    let purchase = Purchase::commit_new(&mut db).await;
+    let id = *purchase.product.id();
+
+    // Both transactions read the same stock before either writes.
+    let mut first = db.begin().await.unwrap();
+    let mut second = other.begin().await.unwrap();
+    let mut current = first
+        .stocks()
+        .find_by_product_id(id)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut stale = second
+        .stocks()
+        .find_by_product_id(id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(current, stale);
+
+    current.reserve(purchase.stock.available()).unwrap();
+    stale.reserve(1).unwrap();
+    first.stocks().update(current.clone()).await.unwrap();
+    first.commit().await.unwrap();
+
+    assert_eq!(
+        second.stocks().update(stale).await,
+        Err(RepositoryError::Conflict)
+    );
+    second.rollback().await.unwrap();
+    assert_eq!(
+        db.stock_reader().find_by_product_id(id).await,
+        Ok(Some(current))
+    );
+}
+
+// Stage 5.2.1. There is no retry loop at the repository boundary.
+async fn reserve_from_snapshot(
+    db: &mut PostgresDatabase,
+    id: ProductId,
+    quantity: u32,
+    barrier: &Barrier,
+) -> Result<(), RepositoryError> {
+    let mut tx = db.begin().await.unwrap();
+    let mut stock = tx.stocks().find_by_product_id(id).await.unwrap().unwrap();
+    assert_eq!((stock.available(), stock.reserved()), (15, 0));
+    stock.reserve(quantity).unwrap();
+
+    // Neither UPDATE may run until both branches have read the original row.
+    barrier.wait().await;
+    match tx.stocks().update(stock).await {
+        Ok(()) => {
+            tx.commit().await.expect("winning reservation must commit");
+            Ok(())
+        }
+        Err(error) => {
+            tx.rollback()
+                .await
+                .expect("failed reservation must roll back");
+            Err(error)
+        }
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "Requires running PostgreSQL"]
+async fn concurrent_reservations_from_same_snapshot(pool: PgPool) {
+    assert!(pool.options().get_max_connections() >= 2);
+    let mut a = PostgresDatabase::from_pool(pool.clone());
+    let mut b = PostgresDatabase::from_pool(pool);
+    let purchase = Purchase::commit_new(&mut a).await;
+    let id = *purchase.product.id();
+    let barrier = Barrier::new(2);
+
+    let results = timeout(Duration::from_secs(10), async {
+        tokio::join!(
+            reserve_from_snapshot(&mut a, id, 10, &barrier),
+            reserve_from_snapshot(&mut b, id, 8, &barrier),
+        )
+    })
+    .await
+    .expect("both reservations must finish within 10 seconds");
+
+    let (available, reserved) = match results {
+        (Ok(()), Err(RepositoryError::Conflict)) => (5, 10),
+        (Err(RepositoryError::Conflict), Ok(())) => (7, 8),
+        other => panic!("expected one committed update and one conflict, got {other:?}"),
+    };
+    assert_eq!(
+        a.stock_reader().find_by_product_id(id).await,
+        Ok(Some(Stock::restore(id, available, reserved).unwrap()))
+    );
+}
+
+// Stage 5.2.2. Wrap the same SQLx transaction as PostgresUnitOfWork so the
+// final statement can expose SQLSTATE before map_sqlx_error erases it.
+async fn reserve_in_opposite_order(
+    pool: &PgPool,
+    first: ProductId,
+    second: ProductId,
+    quantity: u32,
+    barrier: &Barrier,
+) -> Result<(), sqlx::Error> {
+    let tx = pool
+        .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ")
+        .await
+        .unwrap();
+    let shared = Arc::new(Mutex::new(tx));
+    let mut stocks = PostgresStockRepository::new(PostgresSession::Transaction(shared.clone()));
+    let mut x = stocks.find_by_product_id(first).await.unwrap().unwrap();
+    let mut y = stocks.find_by_product_id(second).await.unwrap().unwrap();
+    for stock in [&mut x, &mut y] {
+        assert_eq!((stock.available(), stock.reserved()), (10, 0));
+        stock.reserve(quantity).unwrap();
+    }
+    stocks.update(x).await.unwrap();
+    drop(stocks);
+    let mut tx = Arc::into_inner(shared).unwrap().into_inner();
+
+    // Each branch owns one row lock. Either one can be the deadlock victim.
+    barrier.wait().await;
+    let result =
+        sqlx::query("UPDATE stocks SET available = $1, reserved = $2 WHERE product_id = $3")
+            .bind(i64::from(y.available()))
+            .bind(i64::from(y.reserved()))
+            .bind(*second.as_uuid())
+            .execute(&mut *tx)
+            .await;
+
+    match result {
+        Ok(done) => {
+            assert_eq!(done.rows_affected(), 1);
+            tx.commit().await.unwrap();
+            Ok(())
+        }
+        Err(error) => {
+            tx.rollback().await.unwrap();
+            Err(error)
+        }
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "Requires running PostgreSQL"]
+async fn deadlock_aborts_one_transaction_and_rolls_back_all_writes(pool: PgPool) {
+    let mut db = PostgresDatabase::from_pool(pool.clone());
+    let [x, y] = [ProductId::new(), ProductId::new()];
+    let mut setup = db.begin().await.unwrap();
+    for id in [x, y] {
+        setup
+            .products()
+            .insert(Product::new(id, "Tea", Money::new(120)))
+            .await
+            .unwrap();
+        setup.stocks().insert(Stock::new(id, 10)).await.unwrap();
+    }
+    setup.commit().await.unwrap();
+
+    let barrier = Barrier::new(2);
+    let results = timeout(Duration::from_secs(10), async {
+        tokio::join!(
+            reserve_in_opposite_order(&pool, x, y, 1, &barrier),
+            reserve_in_opposite_order(&pool, y, x, 2, &barrier),
+        )
+    })
+    .await
+    .expect("PostgreSQL must break the deadlock before the test timeout");
+
+    let (reserved, victim) = match results {
+        (Ok(()), Err(error)) => (1, error),
+        (Err(error), Ok(())) => (2, error),
+        other => panic!("expected exactly one deadlock victim, got {other:?}"),
+    };
+    let error = victim
+        .as_database_error()
+        .expect("expected a PostgreSQL error");
+    assert_eq!(error.code().as_deref(), Some("40P01"), "{victim}");
+    for id in [x, y] {
+        assert_eq!(
+            db.stock_reader().find_by_product_id(id).await,
+            Ok(Some(Stock::restore(id, 10 - reserved, reserved).unwrap()))
+        );
+    }
+}
+
+// Stage 5.4. Abort a task while it owns the only connection, before COMMIT.
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "Requires running PostgreSQL"]
+async fn pool_is_reusable_after_cancelled_transaction(
+    options: PgPoolOptions,
+    connect: PgConnectOptions,
+) {
+    let pool = single_connection(options, connect).await;
+    let mut writer = PostgresDatabase::from_pool(pool.clone());
+    let (ready, written) = oneshot::channel();
+    let (_permit, wait_for_permit) = oneshot::channel::<()>();
+    let task = tokio::spawn(async move {
+        let purchase = Purchase::new();
+        let mut tx = writer.begin().await.unwrap();
+        purchase.insert(&mut tx).await;
+        purchase.assert_visible_in(&mut tx).await;
+        assert!(ready.send(purchase).is_ok());
+        wait_for_permit.await.unwrap();
+        tx.commit().await.unwrap();
+    });
+
+    let limit = Duration::from_secs(10);
+    let purchase = timeout(limit, written)
+        .await
+        .expect("writer stalled")
+        .unwrap();
+    assert!(pool.try_acquire().is_none());
+    task.abort();
+    let error = timeout(limit, task)
+        .await
+        .expect("writer failed to stop")
+        .unwrap_err();
+    assert!(error.is_cancelled(), "writer panicked: {error}");
+
+    timeout(limit, async {
+        let mut db = PostgresDatabase::from_pool(pool.clone());
+        let mut next = db.begin().await.unwrap();
+        let id = *purchase.product.id();
+        assert_eq!(next.products().find_by_id(id).await, Ok(None));
+        assert_eq!(next.stocks().find_by_product_id(id).await, Ok(None));
+        assert_eq!(
+            next.orders()
+                .find_by_id::<Pending>(*purchase.order.id())
+                .await,
+            Ok(None)
+        );
+        // Reuse all primary keys and prove the new transaction can commit.
+        purchase.insert(&mut next).await;
+        next.commit().await.unwrap();
+        purchase.assert_persisted(&db).await;
+        pool.close().await;
+    })
+    .await
+    .expect("the pool did not recover after cancellation");
+}
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "Requires running PostgreSQL"]
+async fn deferred_fk_fails_commit_and_releases_key(pool: PgPool) {
+    let mut db = PostgresDatabase::from_pool(pool.clone());
+    let key = IdempotencyKey::new("deferred-fk".to_owned()).unwrap();
+    let product_id = ProductId::new();
+    let order_id = OrderId::new();
+
+    let mut tx = db.begin().await.unwrap();
+    assert_eq!(
+        tx.orders()
+            .claim_creation_key(&key, &[(product_id, 2)], order_id)
+            .await,
+        Ok(CreationKeyClaim::Claimed)
+    );
+
+    // Deliberately omit the order so the deferred foreign key fails at COMMIT.
+    assert_eq!(tx.commit().await, Err(TransactionError::CommitFailed));
+
+    let count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM order_creation_keys WHERE request_key = $1")
+            .bind(key.as_str())
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(count, 0);
+
+    let mut next = db.begin().await.unwrap();
+    assert_eq!(
+        next.orders()
+            .claim_creation_key(&key, &[(product_id, 3)], order_id)
+            .await,
+        Ok(CreationKeyClaim::Claimed)
+    );
+    next.rollback().await.unwrap();
 }

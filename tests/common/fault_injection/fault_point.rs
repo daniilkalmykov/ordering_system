@@ -15,11 +15,13 @@ pub enum FaultPoint {
     OrderFindById,
     OrderInsert,
     OrderUpdate,
+    OrderClaimKey,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub enum CommitFault {
     Failed,
+    Conflict,
     OutcomeUnknownBeforeApply,
     OutcomeUnknownAfterApply,
 }
