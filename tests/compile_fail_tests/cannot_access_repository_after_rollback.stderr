@@ -9,8 +9,10 @@ error[E0382]: borrow of moved value: `transaction`
 8 |     let _repo = transaction.stocks();
   |                 ^^^^^^^^^^^ value borrowed here after move
   |
-note: `rollback` takes ownership of the receiver `self`, which moves `transaction`
+note: `ordering_system::UnitOfWork::rollback` takes ownership of the receiver `self`, which moves `transaction`
  --> src/application/ports/unit_of_work.rs
   |
+  | pub trait UnitOfWork: Send {
+...
   |     async fn rollback(self) -> Result<(), TransactionError>;
   |                       ^^^^

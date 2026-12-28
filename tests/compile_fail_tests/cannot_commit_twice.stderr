@@ -9,8 +9,10 @@ error[E0382]: use of moved value: `transaction`
 8 |     transaction.commit().await.unwrap();
   |     ^^^^^^^^^^^ value used here after move
   |
-note: `commit` takes ownership of the receiver `self`, which moves `transaction`
+note: `ordering_system::UnitOfWork::commit` takes ownership of the receiver `self`, which moves `transaction`
  --> src/application/ports/unit_of_work.rs
   |
+  | pub trait UnitOfWork: Send {
+...
   |     async fn commit(self) -> Result<(), TransactionError>;
   |                     ^^^^
