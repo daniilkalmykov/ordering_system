@@ -12,6 +12,8 @@ error[E0382]: use of moved value: `order`
 note: `ordering_system::Order::confirm` takes ownership of the receiver `self`, which moves `order`
  --> src/domain/orders/order.rs
   |
+  | impl Order<Pending> {
+...
   |     pub fn confirm(self) -> Order<Confirmed> {
   |                    ^^^^
 help: you can `clone` the value and consume it, but this might not be your desired behavior

@@ -24,6 +24,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     tracing::info!("Connected to PostgreSQL");
 
+    tracing::info!("Running database migrations");
+
+    sqlx::migrate!("./migrations").run(&pool).await?;
+
+    tracing::info!("Database schema is up to date");
+
     let app_state = AppState::new(pool.clone());
     let router = build_router(app_state);
     let listener = TcpListener::bind(config.server_addr()).await?;
