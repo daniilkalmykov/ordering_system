@@ -33,8 +33,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     run_server(listener, router).await?;
 
+    tracing::info!("Closing database pool");
+
     pool.close().await;
 
-    tracing::info!("Server stopped");
+    tracing::info!("Database pool closed");
     Ok(())
 }
