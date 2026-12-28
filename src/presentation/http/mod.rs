@@ -33,3 +33,5 @@ use dto::StockResponse;
 
 mod errors;
 pub use errors::ApiError;
+
+mod request_logging;

@@ -22,6 +22,8 @@ impl<'a, D: Database> ConfirmOrderUseCase<'a, D> {
 impl<'a, D: Database> RetryableOrderAction for ConfirmOrderUseCase<'a, D> {
     type Error = ConfirmOrderError;
 
+    const OPERATION: &'static str = "confirm_order";
+
     async fn execute_once(&mut self, order_id: OrderId) -> Result<(), Self::Error> {
         let mut transaction = self.database.begin().await?;
 

@@ -22,6 +22,8 @@ impl<'a, D: Database> CancelOrderUseCase<'a, D> {
 impl<'a, D: Database> RetryableOrderAction for CancelOrderUseCase<'a, D> {
     type Error = CancelOrderError;
 
+    const OPERATION: &'static str = "cancel_order";
+
     async fn execute_once(&mut self, order_id: OrderId) -> Result<(), Self::Error> {
         let mut transaction = self.database.begin().await?;
 

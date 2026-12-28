@@ -38,16 +38,32 @@ impl<'a, D: Database> CreateOrderUseCase<'a, D> {
             items: requested_items,
         };
 
-        for delay_ms in super::retry::RETRY_DELAYS_MS {
+        for (index, delay_ms) in super::retry::RETRY_DELAYS_MS.into_iter().enumerate() {
             match self.execute_once(&command, Some(&input)).await {
                 Err(err) if Self::is_conflict(&err) => {
+                    tracing::warn!(
+                        operation = "create_order",
+                        attempt = index + 1,
+                        delay_ms = delay_ms,
+                        "Transaction conflict, retrying"
+                    );
                     tokio::time::sleep(Duration::from_millis(delay_ms)).await;
                 }
                 result => return result,
             }
         }
 
-        self.execute_once(&command, Some(&input)).await
+        let result = self.execute_once(&command, Some(&input)).await;
+
+        if result.as_ref().is_err_and(Self::is_conflict) {
+            tracing::warn!(
+                operation = "create_order",
+                attempt = super::retry::RETRY_DELAYS_MS.len() + 1,
+                "Transaction conflict, retries exhausted"
+            );
+        }
+
+        result
     }
 
     async fn execute_once(

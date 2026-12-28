@@ -84,3 +84,11 @@ pub use presentation::ApiError;
 pub use presentation::AppState;
 pub use presentation::build_router;
 pub use presentation::run_server;
+
+mod config;
+
+pub use config::Config;
+pub use config::LogLevel;
+
+mod config_error;
+pub use config_error::ConfigError;
