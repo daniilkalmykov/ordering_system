@@ -4,6 +4,7 @@ use ordering_system::{
     OrderId, OrderItem, OrderReader, OrderRepository, Pending, Product, ProductId,
     ProductRepository, Stock, StockError, StockReader, StockRepository, UnitOfWork,
 };
+use uuid::Uuid;
 
 #[tokio::test]
 async fn cancel_pending_order() {
@@ -749,8 +750,8 @@ async fn failed_cancellation_rolls_back_all_changes() {
     let mut database = InMemoryDatabase::new();
     let mut transaction = database.begin().await.unwrap();
 
-    let product_id_1 = ProductId::new();
-    let product_id_2 = ProductId::new();
+    let product_id_1 = ProductId::from_uuid(Uuid::from_u128(1));
+    let product_id_2 = ProductId::from_uuid(Uuid::from_u128(2));
     let order_id = OrderId::new();
 
     let order_items = vec![

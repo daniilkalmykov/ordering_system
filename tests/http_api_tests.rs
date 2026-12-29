@@ -521,8 +521,15 @@ async fn full_order_lifecycle(pool: PgPool) {
 #[ignore = "Requires running PostgreSQL"]
 async fn confirm_rolls_back_on_insufficient_stock(pool: PgPool) {
     let app = router(&pool);
-    let coffee = stocked_product(&app, "Coffee", 250, 10).await;
-    let tea = stocked_product(&app, "Tea", 120, 2).await;
+    let coffee = create_product(&app, "Coffee", 250).await;
+    let tea = create_product(&app, "Tea", 120).await;
+
+    // Confirmation processes stocks in ascending product ID order.
+    let first = coffee.min(tea);
+    let second = coffee.max(tea);
+    create_stock(&app, first, 10).await;
+    create_stock(&app, second, 2).await;
+
     let id = create_order(&app, &[(coffee, 5), (tea, 5)]).await;
     let items = [(coffee, 5, 250), (tea, 5, 120)];
     assert_order::<Pending>(&pool, id, &items, 1850).await;
@@ -530,13 +537,17 @@ async fn confirm_rolls_back_on_insufficient_stock(pool: PgPool) {
     let response = order_action(&app, id, "confirm", StatusCode::CONFLICT).await;
     assert_error(response, "INSUFFICIENT_STOCK", "Insufficient stock").await;
     assert_order::<Pending>(&pool, id, &items, 1850).await;
-    assert_stock(&app, coffee, 10, 0).await;
-    assert_stock(&app, tea, 2, 0).await;
+    assert_stock(&app, first, 10, 0).await;
+    assert_stock(&app, second, 2, 0).await;
 }
 
 async fn confirm_without_second_stock(app: &Router, pool: &PgPool) -> (Uuid, Uuid, Uuid) {
-    let coffee = stocked_product(app, "Coffee", 250, 10).await;
+    let coffee = create_product(app, "Coffee", 250).await;
     let tea = create_product(app, "Tea", 120).await;
+    let stocked = coffee.min(tea);
+    let missing = coffee.max(tea);
+    create_stock(app, stocked, 10).await;
+
     let id = create_order(app, &[(coffee, 3), (tea, 2)]).await;
     let items = [(coffee, 3, 250), (tea, 2, 120)];
     assert_order::<Pending>(pool, id, &items, 990).await;
@@ -544,8 +555,8 @@ async fn confirm_without_second_stock(app: &Router, pool: &PgPool) -> (Uuid, Uui
     let response = order_action(app, id, "confirm", StatusCode::NOT_FOUND).await;
     assert_error(response, "STOCK_NOT_FOUND", "Stock not found").await;
     assert_order::<Pending>(pool, id, &items, 990).await;
-    assert_stock(app, coffee, 10, 0).await;
-    assert_missing_stock(app, tea).await;
+    assert_stock(app, stocked, 10, 0).await;
+    assert_missing_stock(app, missing).await;
     (id, coffee, tea)
 }
 
@@ -869,12 +880,13 @@ async fn database_failure_returns_service_unavailable(pool: PgPool) {
 async fn confirm_succeeds_after_missing_stock_is_created(pool: PgPool) {
     let app = router(&pool);
     let (id, coffee, tea) = confirm_without_second_stock(&app, &pool).await;
-    create_stock(&app, tea, 8).await;
+    let missing = coffee.max(tea);
+    create_stock(&app, missing, 10).await;
 
     act(&app, id, "confirm").await;
     assert_order::<Confirmed>(&pool, id, &[(coffee, 3, 250), (tea, 2, 120)], 990).await;
     assert_stock(&app, coffee, 7, 3).await;
-    assert_stock(&app, tea, 6, 2).await;
+    assert_stock(&app, tea, 8, 2).await;
 }
 
 #[sqlx::test(migrations = "./migrations")]

@@ -19,6 +19,7 @@ use tokio::{
     sync::{Barrier, Mutex, oneshot},
     time::timeout,
 };
+use uuid::Uuid;
 
 struct Purchase {
     product: Product,
@@ -278,8 +279,8 @@ async fn database_is_reusable_after_drop(options: PgPoolOptions, connect: PgConn
 #[ignore = "Requires running PostgreSQL"]
 async fn failed_transaction_preserves_all_stocks(pool: PgPool) {
     let mut db = PostgresDatabase::from_pool(pool);
-    let first = ProductId::new();
-    let second = ProductId::new();
+    let first = ProductId::from_uuid(Uuid::from_u128(1));
+    let second = ProductId::from_uuid(Uuid::from_u128(2));
     let first_stock = Stock::restore(first, 10, 2).unwrap();
     let second_stock = Stock::restore(second, 1, 3).unwrap();
     let order_id = OrderId::new();

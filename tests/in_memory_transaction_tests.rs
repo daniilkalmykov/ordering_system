@@ -3,6 +3,7 @@ use ordering_system::{
     OrderRepository, Pending, Product, ProductId, ProductReader, ProductRepository, ReadDatabase,
     RepositoryError, Stock, StockError, StockReader, StockRepository, UnitOfWork,
 };
+use uuid::Uuid;
 
 async fn failing_operation(
     database: &mut InMemoryDatabase,
@@ -545,8 +546,8 @@ async fn drop_discards_uncommitted_changes() {
 async fn failed_transaction_preserves_all_stocks() {
     let mut database = InMemoryDatabase::new();
 
-    let product_id_1 = ProductId::new();
-    let product_id_2 = ProductId::new();
+    let product_id_1 = ProductId::from_uuid(Uuid::from_u128(1));
+    let product_id_2 = ProductId::from_uuid(Uuid::from_u128(2));
 
     let mut transaction = database.begin().await.unwrap();
 

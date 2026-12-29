@@ -4,6 +4,7 @@ use ordering_system::{
     OrderRepository, Pending, Product, ProductId, ProductRepository, Status, Stock, StockError,
     StockReader, StockRepository, UnitOfWork,
 };
+use uuid::Uuid;
 
 async fn seed_pending_order(
     database: &mut InMemoryDatabase,
@@ -319,8 +320,8 @@ async fn complete_order_with_insufficient_reserved_fails() {
 #[tokio::test]
 async fn failed_completion_rolls_back_all_changes() {
     let mut database = InMemoryDatabase::new();
-    let product_id_1 = ProductId::new();
-    let product_id_2 = ProductId::new();
+    let product_id_1 = ProductId::from_uuid(Uuid::from_u128(1));
+    let product_id_2 = ProductId::from_uuid(Uuid::from_u128(2));
 
     let items = vec![
         OrderItem::new(product_id_1, 5, Money::new(100)).unwrap(),
