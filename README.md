@@ -83,7 +83,7 @@ The binary reads process environment variables. Compose reads `.env` from the re
 | `DOCKER_DATABASE_URL` | Required by Compose | Compose passes this value to the API as `DATABASE_URL`. Inside the network, PostgreSQL is at `postgres:5432`. |
 | `SERVER_ADDR` | `127.0.0.1:3000` | Listen address. Compose sets `0.0.0.0:3000` inside the container. |
 | `DB_MAX_CONNECTIONS` | `10` | Maximum pool size, a positive integer |
-| `DB_ACQUIRE_TIMEOUT_SECS` | `5` | Seconds to wait for a pool connection, a positive integer |
+| `DB_ACQUIRE_TIMEOUT_SECS` | `5` | Seconds to wait for a pool connection, a positive integer. Has to be between 1 and 3600. |
 | `LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `warn` or `error`, case-insensitive |
 
 If PostgreSQL reports `28P01`, check both URLs against the password used to initialize the current volume. Changing `POSTGRES_PASSWORD` in Compose does not reset the password of an existing database role.

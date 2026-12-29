@@ -73,6 +73,7 @@ impl Config {
         const MAX_CONNECTIONS: &str = "DB_MAX_CONNECTIONS";
         const ACQUIRE_TIMEOUT: &str = "DB_ACQUIRE_TIMEOUT_SECS";
         const LOG_LEVEL: &str = "LOG_LEVEL";
+        const MAX_ACQUIRE_TIMEOUT_SECS: u64 = 3600;
 
         let env_or_default = |name: &'static str, default: Option<&str>| match lookup(name) {
             Ok(value) => Ok(value),
@@ -99,13 +100,16 @@ impl Config {
             .map_err(|_| ConfigError::InvalidMaxConnections)?
             .get();
 
-        let acquire_timeout = Duration::from_secs(
-            env_or_default(ACQUIRE_TIMEOUT, Some("5"))?
-                .parse::<NonZeroU64>()
-                .map_err(|_| ConfigError::InvalidAcquireTimeout)?
-                .get(),
-        );
+        let secs = env_or_default(ACQUIRE_TIMEOUT, Some("5"))?
+            .parse::<NonZeroU64>()
+            .map_err(|_| ConfigError::InvalidAcquireTimeout)?
+            .get();
 
+        if secs > MAX_ACQUIRE_TIMEOUT_SECS {
+            return Err(ConfigError::InvalidAcquireTimeout);
+        }
+
+        let acquire_timeout = Duration::from_secs(secs);
         let log_level = env_or_default(LOG_LEVEL, Some("INFO"))?.parse::<LogLevel>()?;
 
         Ok(Self {
@@ -256,7 +260,7 @@ mod tests {
 
     #[test]
     fn accepts_valid_acquire_timeout() {
-        for (value, expected) in [("1", 1), ("42", 42), ("18446744073709551615", u64::MAX)] {
+        for (value, expected) in [("1", 1), ("42", 42), ("3599", 3599), ("3600", 3600)] {
             let config = with_variable("DB_ACQUIRE_TIMEOUT_SECS", value)
                 .unwrap_or_else(|err| panic!("{value:?}: {err:?}"));
             assert_eq!(
@@ -269,7 +273,17 @@ mod tests {
 
     #[test]
     fn rejects_invalid_acquire_timeout() {
-        for value in ["0", "-1", "", " ", "abc", "2.5", "18446744073709551616"] {
+        for value in [
+            "0",
+            "-1",
+            "",
+            " ",
+            "abc",
+            "2.5",
+            "3601",
+            "18446744073709551615",
+            "18446744073709551616",
+        ] {
             let result = with_variable("DB_ACQUIRE_TIMEOUT_SECS", value);
             assert_eq!(
                 result.err(),
