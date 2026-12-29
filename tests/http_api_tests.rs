@@ -260,6 +260,24 @@ async fn create_and_get_product(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 #[ignore = "Requires running PostgreSQL"]
+async fn http_rejects_product_name_with_null_character(pool: PgPool) {
+    let app = router(&pool);
+    create_product(&app, "Tea", 120).await;
+
+    assert_rejected_post(
+        &app,
+        &pool,
+        "/products",
+        json!({ "name": "Cof\0fee", "price": 250 }),
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "INVALID_PRODUCT_NAME",
+        "Product name contains a null character",
+    )
+    .await;
+}
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "Requires running PostgreSQL"]
 async fn list_products_returns_empty_array(pool: PgPool) {
     let app = router(&pool);
     assert_eq!(get_json(&app, "/products").await, json!([]));

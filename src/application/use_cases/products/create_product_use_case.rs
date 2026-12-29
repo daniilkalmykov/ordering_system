@@ -16,6 +16,10 @@ impl<'a, D: Database> CreateProductUseCase<'a, D> {
         &mut self,
         command: CreateProductCommand,
     ) -> Result<ProductId, CreateProductError> {
+        if command.name.contains('\0') {
+            return Err(CreateProductError::InvalidProductName);
+        }
+
         let id = ProductId::new();
         let product = Product::new(id, command.name, command.price);
 
@@ -37,6 +41,7 @@ pub struct CreateProductCommand {
 pub enum CreateProductError {
     Repository(RepositoryError),
     Transaction(TransactionError),
+    InvalidProductName,
 }
 
 impl From<RepositoryError> for CreateProductError {

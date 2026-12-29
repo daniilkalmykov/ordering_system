@@ -117,3 +117,18 @@ async fn commit_unknown_after_apply() {
     )
     .await;
 }
+
+#[tokio::test]
+async fn invalid_product_name_does_not_begin_transaction() {
+    let (mut db, controller) = setup();
+
+    let result = CreateProductUseCase::new(&mut db)
+        .execute(CreateProductCommand {
+            name: "Cof\0fee".to_owned(),
+            price: Money::new(250),
+        })
+        .await;
+
+    assert_eq!(result, Err(CreateProductError::InvalidProductName));
+    support::assert_calls(&controller, 0, 0, ExpectedCalls::default());
+}

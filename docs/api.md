@@ -153,6 +153,7 @@ Application errors use a JSON object with `code` and `message`. Branch on `code`
 | 422 | `INVALID_JSON_DATA` | JSON has an unknown or missing field, an invalid body UUID or an incompatible type or range |
 | 422 | `EMPTY_ORDER`, `ZERO_QUANTITY`, `DUPLICATE_ITEMS` | An order violates an item rule |
 | 422 | `MONEY_OVERFLOW` | A line or order total exceeds the monetary range |
+| 422 | `INVALID_PRODUCT_NAME` | Product name contains a null character |
 | 500 | `INTERNAL_SERVER_ERROR` | Internal failure, including invalid stored data or a known commit failure |
 | 500 | `COMMIT_OUTCOME_UNKNOWN` | The server could not establish whether the write committed |
 | 503 | `SERVICE_UNAVAILABLE` | Storage access or transaction startup failed |

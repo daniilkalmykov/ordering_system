@@ -34,6 +34,7 @@ pub enum ApiError {
     InternalServerError,
     ServiceUnavailable,
     CommitOutcomeUnknown,
+    InvalidProductName,
 }
 
 impl ApiError {
@@ -61,6 +62,7 @@ impl ApiError {
             Self::UnsupportedMediaType => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::IdempotencyKeyReused => StatusCode::CONFLICT,
+            Self::InvalidProductName => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
 
@@ -88,6 +90,7 @@ impl ApiError {
             Self::UnsupportedMediaType => "UNSUPPORTED_MEDIA_TYPE",
             Self::PayloadTooLarge => "PAYLOAD_TOO_LARGE",
             Self::IdempotencyKeyReused => "IDEMPOTENCY_KEY_REUSED",
+            Self::InvalidProductName => "INVALID_PRODUCT_NAME",
         }
     }
 
@@ -117,6 +120,7 @@ impl ApiError {
             Self::UnsupportedMediaType => "Expected a JSON content type",
             Self::PayloadTooLarge => "Request body is too large",
             Self::IdempotencyKeyReused => "Idempotency key already used for a different order",
+            Self::InvalidProductName => "Product name contains a null character",
         }
     }
 }

@@ -1,6 +1,6 @@
 use ordering_system::{
-    CreateProductCommand, CreateProductUseCase, GetProductUseCase, InMemoryDatabase,
-    ListProductsUseCase, Money, ReadDatabase,
+    CreateProductCommand, CreateProductError, CreateProductUseCase, GetProductUseCase,
+    InMemoryDatabase, ListProductsUseCase, Money, ReadDatabase,
 };
 
 #[tokio::test]
@@ -36,4 +36,18 @@ async fn create_product_and_read_through_use_cases() {
 
     assert_eq!(products.len(), 1);
     assert_eq!(products, vec![product]);
+}
+
+#[tokio::test]
+async fn create_product_rejects_null_character() {
+    let mut database = InMemoryDatabase::new();
+
+    let result = CreateProductUseCase::new(&mut database)
+        .execute(CreateProductCommand {
+            name: "Cof\0fee".to_owned(),
+            price: Money::new(250),
+        })
+        .await;
+
+    assert_eq!(result, Err(CreateProductError::InvalidProductName));
 }

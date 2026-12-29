@@ -63,6 +63,7 @@ impl From<CreateProductError> for ApiError {
         match value {
             CreateProductError::Repository(repository_error) => repository_error.into(),
             CreateProductError::Transaction(transaction_error) => transaction_error.into(),
+            CreateProductError::InvalidProductName => Self::InvalidProductName,
         }
     }
 }
