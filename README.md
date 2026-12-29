@@ -61,13 +61,13 @@ When finished, run `docker compose down`. PostgreSQL keeps its data in the named
 
 ### Use a published image
 
-The [container package](https://github.com/users/daniilkalmykov/packages/container/package/ordering-system) supports Linux on AMD64 and ARM64. To try the release candidate, prepare `.env` as above and use this override in place of the build command. It leaves `compose.yaml` unchanged.
+The [container package](https://github.com/users/daniilkalmykov/packages/container/package/ordering-system) supports Linux on AMD64 and ARM64. To try the stable release, prepare `.env` as above and use this override in place of the build command. It leaves `compose.yaml` unchanged.
 
 ```bash
 docker compose -f compose.yaml -f - up -d --no-build --wait <<'YAML'
 services:
   api:
-    image: ghcr.io/daniilkalmykov/ordering-system:0.1.0-rc.1
+    image: ghcr.io/daniilkalmykov/ordering-system:0.1.0
 YAML
 ```
 
