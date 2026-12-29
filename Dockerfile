@@ -2,7 +2,7 @@
 FROM rust:1-trixie AS builder
 WORKDIR /app
 
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
 COPY src/ ./src/
 COPY migrations/ ./migrations/
 RUN cargo build --release --locked --bin ordering_system
