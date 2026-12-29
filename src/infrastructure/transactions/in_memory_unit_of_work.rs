@@ -49,6 +49,10 @@ impl<'a> UnitOfWork for InMemoryUnitOfWork<'a> {
     }
 
     async fn commit(self) -> Result<(), TransactionError> {
+        if !self.orders.creation_keys_are_valid() {
+            return Err(TransactionError::CommitFailed);
+        }
+
         self.database.orders = self.orders;
         self.database.products = self.products;
         self.database.stocks = self.stocks;

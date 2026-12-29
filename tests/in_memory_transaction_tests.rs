@@ -1,7 +1,8 @@
 use ordering_system::{
-    Confirmed, Database, InMemoryDatabase, Money, Order, OrderId, OrderItem, OrderReader,
-    OrderRepository, Pending, Product, ProductId, ProductReader, ProductRepository, ReadDatabase,
-    RepositoryError, Stock, StockError, StockReader, StockRepository, UnitOfWork,
+    Confirmed, CreationKeyClaim, Database, IdempotencyKey, InMemoryDatabase, Money, Order,
+    OrderCreationKeys, OrderId, OrderItem, OrderReader, OrderRepository, Pending, Product,
+    ProductId, ProductReader, ProductRepository, ReadDatabase, RepositoryError, Stock, StockError,
+    StockReader, StockRepository, TransactionError, UnitOfWork,
 };
 use uuid::Uuid;
 
@@ -1062,4 +1063,101 @@ async fn read_stock_after_transaction_rollback() {
             .unwrap(),
         None
     );
+}
+
+#[tokio::test]
+async fn commit_fails_when_creation_key_has_no_order() {
+    let mut database = InMemoryDatabase::new();
+    let key = IdempotencyKey::new("missing-order".to_owned()).unwrap();
+    let mut transaction = database.begin().await.unwrap();
+
+    assert_eq!(
+        transaction
+            .orders()
+            .claim_creation_key(&key, &[(ProductId::new(), 1)], OrderId::new())
+            .await,
+        Ok(CreationKeyClaim::Claimed)
+    );
+
+    assert_eq!(
+        transaction.commit().await,
+        Err(TransactionError::CommitFailed)
+    );
+}
+
+#[tokio::test]
+async fn failed_commit_discards_all_changes() {
+    let mut database = InMemoryDatabase::new();
+    let product_id = ProductId::new();
+    let key = IdempotencyKey::new("discard-changes".to_owned()).unwrap();
+    let mut transaction = database.begin().await.unwrap();
+
+    transaction
+        .products()
+        .insert(Product::new(product_id, "Product A", Money::new(100)))
+        .await
+        .unwrap();
+    transaction
+        .stocks()
+        .insert(Stock::new(product_id, 10))
+        .await
+        .unwrap();
+    assert_eq!(
+        transaction
+            .orders()
+            .claim_creation_key(&key, &[(product_id, 2)], OrderId::new())
+            .await,
+        Ok(CreationKeyClaim::Claimed)
+    );
+
+    assert_eq!(
+        transaction.commit().await,
+        Err(TransactionError::CommitFailed)
+    );
+    assert_eq!(
+        database
+            .product_reader()
+            .find_by_id(product_id)
+            .await
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        database
+            .stock_reader()
+            .find_by_product_id(product_id)
+            .await
+            .unwrap(),
+        None
+    );
+}
+
+#[tokio::test]
+async fn failed_commit_releases_creation_key() {
+    let mut database = InMemoryDatabase::new();
+    let key = IdempotencyKey::new("retry-after-failure".to_owned()).unwrap();
+    let items = [(ProductId::new(), 2)];
+    let mut transaction = database.begin().await.unwrap();
+
+    assert_eq!(
+        transaction
+            .orders()
+            .claim_creation_key(&key, &items, OrderId::new())
+            .await,
+        Ok(CreationKeyClaim::Claimed)
+    );
+    assert_eq!(
+        transaction.commit().await,
+        Err(TransactionError::CommitFailed)
+    );
+
+    let mut retry = database.begin().await.unwrap();
+    assert_eq!(
+        retry
+            .orders()
+            .claim_creation_key(&key, &items, OrderId::new())
+            .await,
+        Ok(CreationKeyClaim::Claimed)
+    );
+    retry.rollback().await.unwrap();
 }

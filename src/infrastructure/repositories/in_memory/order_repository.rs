@@ -19,6 +19,12 @@ impl InMemoryOrderRepository {
     pub fn new() -> Self {
         Self::default()
     }
+
+    pub(crate) fn creation_keys_are_valid(&self) -> bool {
+        self.keys
+            .values()
+            .all(|record| self.items.contains_key(&record.order_id))
+    }
 }
 
 #[async_trait]
