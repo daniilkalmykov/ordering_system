@@ -8,8 +8,26 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+
     env:
       RUSTUP_TOOLCHAIN: "1.101.0"
+      DATABASE_URL: "postgres://ordering:ordering_ci@127.0.0.1:5432/ordering_test"
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ordering
+          POSTGRES_PASSWORD: ordering_ci
+          POSTGRES_DB: ordering_test
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U ordering -d ordering_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+
 
     steps:
       - uses: actions/checkout@v7
@@ -24,4 +42,4 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Run tests
-        run: cargo test --locked --no-fail-fast
+        run: cargo test --locked --no-fail-fast -- --include-ignored
