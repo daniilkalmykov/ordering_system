@@ -5,9 +5,14 @@ on: [push, pull_request]
 permissions:
   contents: read
 
+env:
+  IMAGE: ghcr.io/daniilkalmykov/ordering-system
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
 
     env:
       RUSTUP_TOOLCHAIN: "1.101.0"
@@ -28,7 +33,6 @@ jobs:
           --health-timeout 5s
           --health-retries 30
 
-
     steps:
       - uses: actions/checkout@v7
 
@@ -44,9 +48,24 @@ jobs:
       - name: Run tests
         run: cargo test --locked --no-fail-fast -- --include-ignored
 
+      # Only tags such as v1.2.3 and v1.2.3-rc.1 produce a release version.
+      - name: Read release tag
+        id: release
+        if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted && github.repository == 'daniilkalmykov/ordering_system'
+        run: |
+          number='(0|[1-9][0-9]*)'
+          pattern="^v${number}[.]${number}[.]${number}(-rc[.]${number})?$"
+          if [[ "$GITHUB_REF_NAME" =~ $pattern && ${#GITHUB_REF_NAME} -le 123 ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          fi
+
   smoke:
     needs: check
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # Ordinary CI runs once. Releases also run on a native ARM64 runner.
+        arch: ${{ fromJSON(needs.check.outputs.version && '["amd64","arm64"]' || '["amd64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
 
     env:
       DOCKER_DATABASE_URL: "postgres://ordering:ordering_dev@postgres:5432/ordering_system"
@@ -69,6 +88,27 @@ jobs:
             test "$code" = 200
           done
 
+      - name: Save the image used by the running API
+        if: needs.check.outputs.version != ''
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          container=$(docker compose ps -q api)
+          image_id=$(docker inspect --format '{{.Image}}' "$container")
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image_id")" = "linux/$ARCH"
+          docker tag "$image_id" "$IMAGE:$VERSION-$ARCH"
+          docker save -o "$RUNNER_TEMP/api-$ARCH.tar" "$IMAGE:$VERSION-$ARCH"
+
+      - uses: actions/upload-artifact@v7
+        if: needs.check.outputs.version != ''
+        with:
+          name: api-${{ matrix.arch }}
+          path: ${{ runner.temp }}/api-${{ matrix.arch }}.tar
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --no-color --tail=100
@@ -76,3 +116,46 @@ jobs:
       - name: Stop containers
         if: always()
         run: docker compose down
+
+  publish:
+    needs: [check, smoke]
+    if: needs.check.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: api-*
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+
+      - name: Load both tested images
+        run: |
+          for arch in amd64 arm64; do
+            docker load -i "$RUNNER_TEMP/images/api-$arch.tar"
+          done
+
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Publish and verify the multi-platform image
+        run: |
+          ref="$IMAGE:$VERSION"
+          docker push "$ref-amd64"
+          docker push "$ref-arm64"
+          docker buildx imagetools create -t "$ref" "$ref-amd64" "$ref-arm64"
+          docker buildx imagetools inspect "$ref" --raw > "$RUNNER_TEMP/index.json"
+          jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] |
+            unique == ["amd64", "arm64"]' "$RUNNER_TEMP/index.json"
+          echo "Published \`docker pull $ref\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io
